@@ -1,35 +1,37 @@
 // Kennzeichen normalisieren und prüfen (US 1, TC-02, TC-11)
+// Reines C++ ohne Arduino, damit es auch in den automatischen Tests auf dem PC läuft.
+// Gleiche Datei wie in pico2_schranken/src/logik/kennzeichen.h
 #pragma once
-#include <Arduino.h>
+#include <stdint.h>
+#include <string>
 
 // Leerzeichen am Rand entfernen, mehrfache Leerzeichen zusammenfassen,
 // ASCII-Buchstaben gross schreiben. UTF-8 (z.B. Ä, Ö) bleibt unverändert.
-inline String normalisiereKennzeichen(const String& roh) {
-  String ergebnis;
+inline std::string normalisiereKennzeichen(const std::string& roh) {
+  std::string ergebnis;
   bool letztesLeer = true;
-  for (unsigned int i = 0; i < roh.length(); i++) {
-    char c = roh[i];
+  for (char c : roh) {
     if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
       if (!letztesLeer) ergebnis += ' ';
       letztesLeer = true;
       continue;
     }
-    if (c >= 'a' && c <= 'z') c = c - 'a' + 'A';
+    if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
     ergebnis += c;
     letztesLeer = false;
   }
-  ergebnis.trim();
+  if (!ergebnis.empty() && ergebnis.back() == ' ') ergebnis.pop_back();
   return ergebnis;
 }
 
 // Gültig: 2 bis 16 Bytes, nur A-Z, 0-9, Leerzeichen, Bindestrich oder
 // Umlaute (UTF-8), mindestens ein Buchstabe und eine Ziffer.
-inline bool kennzeichenGueltig(const String& kz) {
+inline bool kennzeichenGueltig(const std::string& kz) {
   if (kz.length() < 2 || kz.length() > 16) return false;
   bool buchstabe = false;
   bool ziffer = false;
-  for (unsigned int i = 0; i < kz.length(); i++) {
-    uint8_t c = (uint8_t)kz[i];
+  for (char ch : kz) {
+    uint8_t c = (uint8_t)ch;
     if (c >= 'A' && c <= 'Z') buchstabe = true;
     else if (c >= '0' && c <= '9') ziffer = true;
     else if (c >= 0x80) buchstabe = true;

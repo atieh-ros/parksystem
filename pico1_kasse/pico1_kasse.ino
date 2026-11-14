@@ -16,16 +16,25 @@
   Pico 1 entscheidet nicht selbst, wann er öffnet: das macht Pico 2.
   Pico 1 verbindet sich mit dem WLAN, das Pico 2 aufspannt, und meldet sich
   alle 5 Sekunden bei Pico 2 (/api/hello). Dabei wird die Uhrzeit abgeglichen.
+
+  Aufbau (Branch testdoubles):
+    src/logik/    Logik ohne Hardware (Kassenlogik, Tarif, Kennzeichen, Schnittstellen), automatisch getestet
+    src/adapter/  produktive Implementierungen der Schnittstellen (Servo, LittleFS, millis)
+    dieser Sketch Weboberfläche, WLAN und Verdrahtung der Objekte (Dependency Injection)
 */
 
 #include <WiFi.h>
 #include <WebServer.h>
 #include <HTTPClient.h>
 #include <LittleFS.h>
-#include <Servo.h>
 #include <time.h>
-#include "tarif.h"
-#include "kennzeichen.h"
+#include "src/logik/kassenlogik.h"
+#include "src/logik/kennzeichen.h"
+#include "src/logik/tarif.h"
+#include "src/adapter/pico_uhr.h"
+#include "src/adapter/servo_schranke.h"
+#include "src/adapter/flash_speicher.h"
+#include "src/adapter/textfelder.h"
 
 // ---------- Konfiguration ----------
 const char* WLAN_SSID = "Parksystem-TEST";
@@ -36,60 +45,29 @@ const char* PICO2_ADRESSE = "192.168.42.1";  // Standard-IP des Access Points vo
 const IPAddress KASSE_IP(192, 168, 42, 2);
 const IPAddress GATEWAY_IP(192, 168, 42, 1);
 const IPAddress SUBNETZ(255, 255, 255, 0);
-const char* FIRMWARE_VERSION = "1.1.0";
+const char* FIRMWARE_VERSION = "1.2.0";
 const uint32_t HELLO_INTERVALL_MS = 5000;
 const uint32_t WLAN_NEUVERSUCH_MS = 10000;
 const uint16_t HTTP_TIMEOUT_MS = 1500;
-const int MAX_VORGAENGE = 30;
 const int PIN_SERVO_AUSFAHRT = 8;  // GP8 = Pin 11
 // Schranke zu = 90° (Mitte), offen = 0°. Dreht sie falsch herum, WINKEL_OFFEN auf 180 setzen.
 const int WINKEL_ZU = 90;
 const int WINKEL_OFFEN = 0;
-const uint32_t OFFEN_DAUER_MS = 5000;
 
-// ---------- Datentypen ----------
-struct Uhr {
-  bool gueltig = false;
-  uint32_t basisEpoch = 0;
-  uint32_t basisMillis = 0;
-  int32_t tzMinuten = 0;
-
-  uint32_t jetzt() const {
-    if (!gueltig) return 0;
-    return basisEpoch + (millis() - basisMillis) / 1000;
-  }
-  bool setzen(uint32_t epoch, int32_t tz) {
-    if (epoch < 1700000000UL || tz < -840 || tz > 840) return false;
-    basisEpoch = epoch;
-    basisMillis = millis();
-    tzMinuten = tz;
-    gueltig = true;
-    return true;
-  }
-};
-
-struct Vorgang {
-  String kz;
-  uint32_t einfahrt;
-  uint32_t bezahltUm;     // 0 = noch nicht bezahlt
-  int32_t bezahltRappen;  // Summe aller Zahlungen
-  String zahlart;
-};
-
-// ---------- Globale Variablen ----------
+// ---------- Objekte (Dependency Injection) ----------
+// Die Logik (Kassenlogik) bekommt hier die echten Implementierungen. In den Tests bekommt sie Test Doubles.
 WebServer server(80);
-Uhr uhr;
-Vorgang vorgaenge[MAX_VORGAENGE];
-int anzahlVorgaenge = 0;
+PicoUhr uhr;
+ServoSchranke servoAusfahrt("Ausfahrt", PIN_SERVO_AUSFAHRT, WINKEL_ZU, WINKEL_OFFEN);
+FlashSpeicher speicher;
+Kassenlogik kasse(uhr, speicher, servoAusfahrt);
+
 bool fsOk = false;
 bool pico2Online = false;
 uint32_t letzterHello = 0;
 bool helloGesendet = false;
 uint32_t letzterWlanVersuch = 0;
 bool wlanWarVerbunden = false;
-Servo servoAusfahrt;
-bool ausfahrtOffen = false;
-uint32_t ausfahrtSeit = 0;
 
 const char* CSS =
   "body{font-family:system-ui,Segoe UI,sans-serif;background:#f3f4f6;color:#111;margin:0}"
@@ -137,31 +115,6 @@ String urlEncode(const String& s) {
   return r;
 }
 
-String wert(const String& text, const String& schluessel) {
-  int start = 0;
-  while (start < (int)text.length()) {
-    int ende = text.indexOf('\n', start);
-    if (ende < 0) ende = text.length();
-    String zeile = text.substring(start, ende);
-    zeile.trim();
-    if (zeile.startsWith(schluessel + "=")) return zeile.substring(schluessel.length() + 1);
-    start = ende + 1;
-  }
-  return "";
-}
-
-String feld(const String& zeile, int nummer) {
-  int start = 0;
-  for (int i = 0; i < nummer; i++) {
-    int p = zeile.indexOf('\t', start);
-    if (p < 0) return "";
-    start = p + 1;
-  }
-  int ende = zeile.indexOf('\t', start);
-  if (ende < 0) return zeile.substring(start);
-  return zeile.substring(start, ende);
-}
-
 String zeitText(uint32_t epoch, bool mitDatum, bool mitSekunden = false) {
   if (epoch == 0) return "-";
   time_t t = (time_t)epoch + (time_t)uhr.tzMinuten * 60;
@@ -201,53 +154,8 @@ String geld(int32_t rappen) {
   return String(buf);
 }
 
-int finde(const String& kz) {
-  for (int i = 0; i < anzahlVorgaenge; i++) {
-    if (vorgaenge[i].kz == kz) return i;
-  }
-  return -1;
-}
-
-void entferne(int index) {
-  for (int i = index; i < anzahlVorgaenge - 1; i++) vorgaenge[i] = vorgaenge[i + 1];
-  anzahlVorgaenge--;
-}
-
-// ---------- Speicherung (LittleFS, damit nach einem Neustart nichts verloren geht) ----------
-void speichere() {
-  if (!fsOk) return;
-  File f = LittleFS.open("/vorgaenge.txt", "w");
-  if (!f) return;
-  for (int i = 0; i < anzahlVorgaenge; i++) {
-    const Vorgang& v = vorgaenge[i];
-    f.print(v.kz); f.print('\t');
-    f.print(v.einfahrt); f.print('\t');
-    f.print(v.bezahltUm); f.print('\t');
-    f.print(v.bezahltRappen); f.print('\t');
-    f.println(v.zahlart);
-  }
-  f.close();
-}
-
-void lade() {
-  anzahlVorgaenge = 0;
-  if (!fsOk) return;
-  File f = LittleFS.open("/vorgaenge.txt", "r");
-  if (!f) return;
-  while (f.available() && anzahlVorgaenge < MAX_VORGAENGE) {
-    String z = f.readStringUntil('\n');
-    z.trim();
-    if (z.length() == 0) continue;
-    Vorgang& v = vorgaenge[anzahlVorgaenge];
-    v.kz = feld(z, 0);
-    v.einfahrt = strtoul(feld(z, 1).c_str(), nullptr, 10);
-    v.bezahltUm = strtoul(feld(z, 2).c_str(), nullptr, 10);
-    v.bezahltRappen = atol(feld(z, 3).c_str());
-    v.zahlart = feld(z, 4);
-    anzahlVorgaenge++;
-  }
-  f.close();
-}
+// Kennzeichen aus der Anfrage, normalisiert
+std::string kzArg() { return normalisiereKennzeichen(std_(server.arg("kz"))); }
 
 // ---------- HTML-Bausteine ----------
 String kopf(const String& titel) {
@@ -295,6 +203,12 @@ String fehlerSeite(const String& text) {
   return h;
 }
 
+String nichtGefunden(const std::string& kz) {
+  return fehlerSeite("Kein Parkvorgang für das Kennzeichen «" + ard(kz) + "» gefunden.");
+}
+
+const char* UHR_FEHLT = "Die Uhrzeit ist noch nicht synchronisiert. Bitte Seite neu laden.";
+
 // ---------- Seiten der Kasse ----------
 void seiteStart() {
   String h = kopf("Kasse");
@@ -311,35 +225,35 @@ void seiteStart() {
 }
 
 void seiteBetrag() {
-  String kz = normalisiereKennzeichen(server.arg("kz"));
-  if (kz.length() == 0) {
+  std::string kz = kzArg();
+  if (kz.empty()) {
     weiterleiten("/");
     return;
   }
-  int i = finde(kz);
-  if (i < 0) {
-    sendeSeite(fehlerSeite("Kein Parkvorgang für das Kennzeichen «" + kz + "» gefunden."));
+  const Vorgang* v = kasse.finde(kz);
+  if (!v) {
+    sendeSeite(nichtGefunden(kz));
     return;
   }
   if (!uhr.gueltig) {
-    sendeSeite(fehlerSeite("Die Uhrzeit ist noch nicht synchronisiert. Bitte Seite neu laden."));
+    sendeSeite(fehlerSeite(UHR_FEHLT));
     return;
   }
-  const Vorgang& v = vorgaenge[i];
   uint32_t jetzt = uhr.jetzt();
-  int32_t offen = tarif::offenerBetrag(v.einfahrt, v.bezahltUm, v.bezahltRappen, jetzt);
+  int32_t offen = kasse.offenerBetrag(kz);
+  String kzText = ard(v->kz);
 
   String h = kopf("Kasse");
   h += "<h1>Kassenautomat</h1><div class='karte'><table>";
-  h += "<tr><td>Kennzeichen</td><td><b>" + html(v.kz) + "</b></td></tr>";
-  h += "<tr><td>Einfahrt</td><td>" + zeitText(v.einfahrt, true) + "</td></tr>";
-  h += "<tr><td>Parkdauer</td><td>" + dauerText(jetzt >= v.einfahrt ? jetzt - v.einfahrt : 0) + "</td></tr>";
+  h += "<tr><td>Kennzeichen</td><td><b>" + html(kzText) + "</b></td></tr>";
+  h += "<tr><td>Einfahrt</td><td>" + zeitText(v->einfahrt, true) + "</td></tr>";
+  h += "<tr><td>Parkdauer</td><td>" + dauerText(jetzt >= v->einfahrt ? jetzt - v->einfahrt : 0) + "</td></tr>";
   h += "</table>";
 
   if (offen == 0) {
-    h += "<p class='msg ok'>Bezahlt, Ausfahrt bis " + zeitText(v.bezahltUm + tarif::KARENZ_SEKUNDEN, false, true) + "</p>";
-    h += "<p>Bezahlt um " + zeitText(v.bezahltUm, false, true) + "</p>";
-    h += "<a class='knopf' href='/quittung?kz=" + urlEncode(v.kz) + "'>Quittung anzeigen</a>";
+    h += "<p class='msg ok'>Bezahlt, Ausfahrt bis " + zeitText(v->bezahltUm + tarif::KARENZ_SEKUNDEN, false, true) + "</p>";
+    h += "<p>Bezahlt um " + zeitText(v->bezahltUm, false, true) + "</p>";
+    h += "<a class='knopf' href='/quittung?kz=" + urlEncode(kzText) + "'>Quittung anzeigen</a>";
     h += "<a class='knopf grau' href='/'>Fertig</a></div>";
     h += fuss();
     sendeSeite(h);
@@ -349,13 +263,13 @@ void seiteBetrag() {
   if (server.arg("neu") == "1") {
     h += "<p class='msg fehler'>Der Betrag hat sich inzwischen geändert. Bitte neuen Betrag prüfen.</p>";
   }
-  if (v.bezahltUm != 0) {
+  if (v->bezahltUm != 0) {
     h += "<p class='msg fehler'>Die Karenzzeit von 15 Minuten ist abgelaufen. Bitte Nachzahlung leisten.</p>";
   }
   h += "<p>Zu bezahlen:</p><p class='betrag'>" + geld(offen) + "</p>";
   h += "<p style='color:#555'>Tarif: CHF 1.50 pro angebrochene 15 Minuten</p>";
   h += "<form method='post' action='/bezahlen' accept-charset='UTF-8'>";
-  h += "<input type='hidden' name='kz' value='" + html(v.kz) + "'>";
+  h += "<input type='hidden' name='kz' value='" + html(kzText) + "'>";
   h += "<input type='hidden' name='betrag' value='" + String(offen) + "'>";
   h += "<p>Zahlungsmittel wählen:</p>";
   h += "<button name='zahlart' value='Karte (simuliert)'>Karte (simuliert)</button>";
@@ -367,75 +281,66 @@ void seiteBetrag() {
 }
 
 void aktionBezahlen() {
-  String kz = normalisiereKennzeichen(server.arg("kz"));
-  int i = finde(kz);
-  if (i < 0) {
-    sendeSeite(fehlerSeite("Kein Parkvorgang für das Kennzeichen «" + kz + "» gefunden."));
-    return;
+  std::string kz = kzArg();
+  String kzUrl = urlEncode(ard(kz));
+  int32_t betrag = server.arg("betrag").length() > 0 ? (int32_t)atol(server.arg("betrag").c_str()) : -1;
+  switch (kasse.bezahlen(kz, betrag, std_(server.arg("zahlart")))) {
+    case Zahlung::Unbekannt:
+      sendeSeite(nichtGefunden(kz));
+      return;
+    case Zahlung::UhrNichtGesetzt:
+      sendeSeite(fehlerSeite(UHR_FEHLT));
+      return;
+    case Zahlung::BetragGeaendert:
+      // Inzwischen hat eine neue Viertelstunde begonnen: Betrag neu anzeigen
+      weiterleiten("/betrag?neu=1&kz=" + kzUrl);
+      return;
+    case Zahlung::Ok: {
+      const Vorgang* v = kasse.finde(kz);
+      Serial.printf("Zahlung: %s %s um %s\n", v->kz.c_str(), geld(v->bezahltRappen).c_str(),
+                    zeitText(v->bezahltUm, true).c_str());
+      weiterleiten("/bezahlt?kz=" + kzUrl);
+      return;
+    }
+    case Zahlung::BereitsBezahlt:
+      weiterleiten("/bezahlt?kz=" + kzUrl);
+      return;
   }
-  if (!uhr.gueltig) {
-    sendeSeite(fehlerSeite("Die Uhrzeit ist noch nicht synchronisiert. Bitte Seite neu laden."));
-    return;
-  }
-  Vorgang& v = vorgaenge[i];
-  uint32_t jetzt = uhr.jetzt();
-  int32_t offen = tarif::offenerBetrag(v.einfahrt, v.bezahltUm, v.bezahltRappen, jetzt);
-  if (offen == 0) {
-    weiterleiten("/bezahlt?kz=" + urlEncode(v.kz));
-    return;
-  }
-  if (server.arg("betrag") != String(offen)) {
-    // Inzwischen hat eine neue Viertelstunde begonnen: Betrag neu anzeigen
-    weiterleiten("/betrag?neu=1&kz=" + urlEncode(v.kz));
-    return;
-  }
-  String zahlart = server.arg("zahlart");
-  if (zahlart.length() == 0 || zahlart.length() > 30 || zahlart.indexOf('\t') >= 0) zahlart = "Karte (simuliert)";
-  v.bezahltRappen += offen;
-  v.bezahltUm = jetzt;
-  v.zahlart = zahlart;
-  speichere();
-  Serial.printf("Zahlung: %s %s um %s\n", v.kz.c_str(), geld(offen).c_str(), zeitText(jetzt, true).c_str());
-  weiterleiten("/bezahlt?kz=" + urlEncode(v.kz));
 }
 
 void seiteBezahlt() {
-  String kz = normalisiereKennzeichen(server.arg("kz"));
-  int i = finde(kz);
-  if (i < 0 || vorgaenge[i].bezahltUm == 0) {
+  const Vorgang* v = kasse.finde(kzArg());
+  if (!v || v->bezahltUm == 0) {
     weiterleiten("/");
     return;
   }
-  const Vorgang& v = vorgaenge[i];
   String h = kopf("Kasse");
   h += "<h1>Kassenautomat</h1><div class='karte'>";
-  h += "<p class='msg ok'>Bezahlt, Ausfahrt bis " + zeitText(v.bezahltUm + tarif::KARENZ_SEKUNDEN, false, true) + "</p>";
-  h += "<p>Bezahlt um " + zeitText(v.bezahltUm, false, true) + "</p>";
+  h += "<p class='msg ok'>Bezahlt, Ausfahrt bis " + zeitText(v->bezahltUm + tarif::KARENZ_SEKUNDEN, false, true) + "</p>";
+  h += "<p>Bezahlt um " + zeitText(v->bezahltUm, false, true) + "</p>";
   h += "<p>Quittung drucken?</p>";
-  h += "<a class='knopf' href='/quittung?kz=" + urlEncode(v.kz) + "'>Ja</a>";
+  h += "<a class='knopf' href='/quittung?kz=" + urlEncode(ard(v->kz)) + "'>Ja</a>";
   h += "<a class='knopf grau' href='/?msg=danke'>Nein</a></div>";
   h += fuss();
   sendeSeite(h);
 }
 
 void seiteQuittung() {
-  String kz = normalisiereKennzeichen(server.arg("kz"));
-  int i = finde(kz);
-  if (i < 0 || vorgaenge[i].bezahltUm == 0) {
+  const Vorgang* v = kasse.finde(kzArg());
+  if (!v || v->bezahltUm == 0) {
     sendeSeite(fehlerSeite("Für dieses Kennzeichen gibt es keine Zahlung."));
     return;
   }
-  const Vorgang& v = vorgaenge[i];
   String h = kopf("Quittung");
   h += "<h1>Quittung</h1><div class='karte quittung'><table>";
   h += "<tr><td colspan='2'><b>Parkhaus M450</b></td></tr>";
-  h += "<tr><td>Kennzeichen</td><td>" + html(v.kz) + "</td></tr>";
-  h += "<tr><td>Datum</td><td>" + datumText(v.bezahltUm) + "</td></tr>";
-  h += "<tr><td>Uhrzeit Zahlung</td><td>" + zeitText(v.bezahltUm, false, true) + "</td></tr>";
-  h += "<tr><td>Einfahrt</td><td>" + zeitText(v.einfahrt, true) + "</td></tr>";
-  h += "<tr><td>Zahlungsmittel</td><td>" + html(v.zahlart) + "</td></tr>";
-  h += "<tr><td>Betrag</td><td><b>" + geld(v.bezahltRappen) + "</b></td></tr>";
-  h += "<tr><td>Ausfahrt bis</td><td>" + zeitText(v.bezahltUm + tarif::KARENZ_SEKUNDEN, false, true) + "</td></tr>";
+  h += "<tr><td>Kennzeichen</td><td>" + html(ard(v->kz)) + "</td></tr>";
+  h += "<tr><td>Datum</td><td>" + datumText(v->bezahltUm) + "</td></tr>";
+  h += "<tr><td>Uhrzeit Zahlung</td><td>" + zeitText(v->bezahltUm, false, true) + "</td></tr>";
+  h += "<tr><td>Einfahrt</td><td>" + zeitText(v->einfahrt, true) + "</td></tr>";
+  h += "<tr><td>Zahlungsmittel</td><td>" + html(ard(v->zahlart)) + "</td></tr>";
+  h += "<tr><td>Betrag</td><td><b>" + geld(v->bezahltRappen) + "</b></td></tr>";
+  h += "<tr><td>Ausfahrt bis</td><td>" + zeitText(v->bezahltUm + tarif::KARENZ_SEKUNDEN, false, true) + "</td></tr>";
   h += "</table></div>";
   h += "<button onclick='window.print()'>Drucken</button><a class='knopf grau' href='/?msg=danke'>Fertig</a>";
   h += fuss();
@@ -457,78 +362,51 @@ bool apiErlaubt() {
 
 void apiEinfahrt() {
   if (!apiErlaubt()) return;
-  String kz = normalisiereKennzeichen(server.arg("kz"));
+  std::string kz = kzArg();
   uint32_t einfahrt = strtoul(server.arg("einfahrt").c_str(), nullptr, 10);
-  if (kz.length() == 0 || einfahrt == 0) {
+  if (!kasse.einfahrtMelden(kz, einfahrt)) {
     server.send(400, "text/plain", "fehler=parameter\n");
     return;
   }
-  int i = finde(kz);
-  if (i < 0) {
-    if (anzahlVorgaenge >= MAX_VORGAENGE) entferne(0);  // ältesten Eintrag verwerfen
-    i = anzahlVorgaenge++;
-  }
-  vorgaenge[i].kz = kz;
-  vorgaenge[i].einfahrt = einfahrt;
-  vorgaenge[i].bezahltUm = 0;
-  vorgaenge[i].bezahltRappen = 0;
-  vorgaenge[i].zahlart = "";
-  speichere();
   Serial.printf("Einfahrt gemeldet: %s\n", kz.c_str());
   server.send(200, "text/plain", "ok\n");
 }
 
 void apiStatus() {
   if (!apiErlaubt()) return;
-  String kz = normalisiereKennzeichen(server.arg("kz"));
-  int i = finde(kz);
+  std::string kz = kzArg();
+  const Vorgang* v = kasse.finde(kz);
   String a;
-  if (i < 0) {
-    a = "status=unbekannt\n";
-  } else {
-    const Vorgang& v = vorgaenge[i];
-    if (v.bezahltUm == 0) a = "status=offen\n";
-    else if (uhr.gueltig && tarif::inKarenz(v.bezahltUm, uhr.jetzt())) a = "status=bezahlt\n";
-    else a = "status=abgelaufen\n";
-    a += "bezahlt=" + String(v.bezahltUm) + "\n";
-    a += "rappen=" + String(v.bezahltRappen) + "\n";
+  switch (kasse.status(kz)) {
+    case Status::Unbekannt: a = "status=unbekannt\n"; break;
+    case Status::Offen: a = "status=offen\n"; break;
+    case Status::Bezahlt: a = "status=bezahlt\n"; break;
+    case Status::Abgelaufen: a = "status=abgelaufen\n"; break;
+  }
+  if (v) {
+    a += "bezahlt=" + String(v->bezahltUm) + "\n";
+    a += "rappen=" + String(v->bezahltRappen) + "\n";
   }
   server.send(200, "text/plain", a);
 }
 
 void apiAusfahrt() {
   if (!apiErlaubt()) return;
-  int i = finde(normalisiereKennzeichen(server.arg("kz")));
-  if (i >= 0) {
-    entferne(i);
-    speichere();
-  }
+  kasse.ausfahrtMelden(kzArg());
   server.send(200, "text/plain", "ok\n");
 }
 
 void apiReset() {
   if (!apiErlaubt()) return;
-  anzahlVorgaenge = 0;
-  speichere();
+  kasse.zuruecksetzen();
   Serial.println("Reset durch Pico 2");
   server.send(200, "text/plain", "ok\n");
 }
 
 void apiSchranke() {
   if (!apiErlaubt()) return;
-  servoAusfahrt.write(WINKEL_OFFEN);
-  ausfahrtOffen = true;
-  ausfahrtSeit = millis();
-  Serial.println("Ausfahrtsschranke offen");
+  kasse.schrankeOeffnen();
   server.send(200, "text/plain", "ok\n");
-}
-
-void schrankeAktualisieren() {
-  if (ausfahrtOffen && millis() - ausfahrtSeit >= OFFEN_DAUER_MS) {
-    servoAusfahrt.write(WINKEL_ZU);
-    ausfahrtOffen = false;
-    Serial.println("Ausfahrtsschranke geschlossen");
-  }
 }
 
 void apiSetTime() {
@@ -597,13 +475,13 @@ void setup() {
   delay(500);
   Serial.println("Parksystem Pico 1 (Kasse) startet");
 
-  servoAusfahrt.attach(PIN_SERVO_AUSFAHRT, 500, 2400);
-  servoAusfahrt.write(WINKEL_ZU);
+  servoAusfahrt.begin();
 
   fsOk = LittleFS.begin();
   if (!fsOk) Serial.println("WARNUNG: LittleFS nicht verfügbar (Flash Size mit FS wählen). Daten nur im RAM.");
-  lade();
-  Serial.printf("%d gespeicherte Parkvorgänge geladen\n", anzahlVorgaenge);
+  speicher.begin(fsOk);
+  kasse.starten();
+  Serial.printf("%d gespeicherte Parkvorgänge geladen\n", (int)kasse.vorgaenge().size());
 
   server.on("/", seiteStart);
   server.on("/betrag", seiteBetrag);
@@ -627,6 +505,6 @@ void setup() {
 void loop() {
   wlanPruefen();
   server.handleClient();
-  schrankeAktualisieren();
+  kasse.aktualisieren();
   hello();
 }

@@ -10,6 +10,11 @@
   Pico 2 spannt das Test-WLAN auf (Access Point, IP 192.168.42.1).
   Pico 1 (Kasse) verbindet sich damit und meldet sich regelmässig über /api/hello.
 
+  Aufbau (Branch testdoubles):
+    src/logik/    Logik ohne Hardware (Parkhaus, Kennzeichen, Schnittstellen), automatisch getestet
+    src/adapter/  produktive Implementierungen der Schnittstellen (Servo, HTTP, LittleFS, millis)
+    dieser Sketch Weboberfläche und Verdrahtung der Objekte (Dependency Injection)
+
   Verdrahtung (siehe README):
     Servo Einfahrt  Signal -> GP8 (Pin 11), VCC -> VBUS (Pin 40), GND -> GND (Pin 8)
     Servo Ausfahrt  hängt an Pico 1 (GP8). Alternativ an Pico 2, Signal -> GP9 (Pin 12).
@@ -17,17 +22,20 @@
 
 #include <WiFi.h>
 #include <WebServer.h>
-#include <HTTPClient.h>
-#include <Servo.h>
 #include <LittleFS.h>
 #include <time.h>
-#include "kennzeichen.h"
+#include "src/logik/parkhaus.h"
+#include "src/adapter/pico_uhr.h"
+#include "src/adapter/servo_schranke.h"
+#include "src/adapter/http_kasse.h"
+#include "src/adapter/flash_speicher.h"
+#include "src/adapter/textfelder.h"
 
 // ---------- Konfiguration (Testwerte aus Testkonzept 2.5) ----------
 const char* WLAN_SSID = "Parksystem-TEST";
 const char* WLAN_PASSWORT = "parken2026";
 const char* API_KEY = "m450-parksystem";
-const char* FIRMWARE_VERSION = "1.1.0";
+const char* FIRMWARE_VERSION = "1.2.0";
 const int KAPAZITAET = 5;
 const char* ADMIN_BENUTZER = "betreiber1";
 const char* ADMIN_PASSWORT = "Park2026!";
@@ -40,69 +48,23 @@ const bool AUSFAHRT_SERVO_AN_PICO1 = true;
 // Schranke zu = 90° (Mitte), offen = 0°. Dreht sie falsch herum, WINKEL_OFFEN auf 180 setzen.
 const int WINKEL_ZU = 90;
 const int WINKEL_OFFEN = 0;
-const uint32_t OFFEN_DAUER_MS = 5000;     // Schranke schliesst nach der Durchfahrt automatisch
 const uint32_t MELDUNG_DAUER_MS = 15000;  // so lange bleibt eine Meldung auf dem Display
-const uint32_t PICO1_ONLINE_MS = 15000;   // Pico 1 gilt als erreichbar, wenn er sich so kürzlich gemeldet hat
-const uint32_t SYNC_INTERVALL_MS = 2000;
-const uint16_t HTTP_TIMEOUT_MS = 2000;
-const int MAX_ARCHIV = 30;
-const int MAX_LOG = 50;
 const int MAX_SITZUNGEN = 4;
 
-const char* MSG_UNLESBAR = "Kennzeichen nicht erkannt. Bitte Hilfeknopf drücken.";
-const char* MSG_NICHT_BEZAHLT = "Parkgebühr nicht bezahlt. Bitte zum Automaten.";
-const char* MSG_BESETZT = "Besetzt";
-const char* MSG_SYSTEM_AUS = "System nicht verfügbar. Bitte Hilfeknopf drücken.";
-const char* MSG_HILFE = "Hilfe wurde gerufen. Bitte warten.";
+// ---------- Objekte (Dependency Injection) ----------
+// Die Logik (Parkhaus) bekommt hier die echten Implementierungen. In den Tests bekommt sie Test Doubles.
+WebServer server(80);
+PicoUhr uhr;
+ServoSchranke servoEinfahrt("Einfahrt", PIN_SERVO_EINFAHRT, WINKEL_ZU, WINKEL_OFFEN);
+ServoSchranke servoAusfahrt("Ausfahrt", PIN_SERVO_AUSFAHRT, WINKEL_ZU, WINKEL_OFFEN);
+HttpKasse kasse(API_KEY, uhr);
+KassenSchranke kassenSchranke(kasse, &servoAusfahrt);
+FlashSpeicher speicher;
+FlashLogbuch logbuch(uhr);
+Parkhaus parkhaus(servoEinfahrt, AUSFAHRT_SERVO_AN_PICO1 ? (Schranke&)kassenSchranke : (Schranke&)servoAusfahrt,
+                  kasse, uhr, speicher, logbuch, KAPAZITAET);
 
-// ---------- Datentypen ----------
-struct Uhr {
-  bool gueltig = false;
-  uint32_t basisEpoch = 0;
-  uint32_t basisMillis = 0;
-  int32_t tzMinuten = 0;
-
-  uint32_t jetzt() const {
-    if (!gueltig) return 0;
-    return basisEpoch + (millis() - basisMillis) / 1000;
-  }
-  bool setzen(uint32_t epoch, int32_t tz) {
-    if (epoch < 1700000000UL || tz < -840 || tz > 840) return false;
-    basisEpoch = epoch;
-    basisMillis = millis();
-    tzMinuten = tz;
-    gueltig = true;
-    return true;
-  }
-};
-
-struct Parkvorgang {
-  String kz;
-  uint32_t einfahrt;
-  bool sync;  // true = Einfahrt wurde an Pico 1 übermittelt
-};
-
-struct ArchivEintrag {
-  String kz;
-  uint32_t einfahrt;
-  uint32_t bezahlt;
-  uint32_t ausfahrt;
-  int32_t rappen;
-};
-
-struct LogEintrag {
-  uint32_t zeit;
-  String benutzer;
-  String text;
-};
-
-struct Schranke {
-  const char* name;
-  Servo* servo;
-  bool offen;
-  uint32_t seit;
-};
-
+// ---------- Display (Weboberfläche) ----------
 struct Display {
   String text;
   String klasse;
@@ -110,30 +72,11 @@ struct Display {
   bool aktiv;
 };
 
-// ---------- Globale Variablen ----------
-WebServer server(80);
-Uhr uhr;
-Servo servoEin;
-Servo servoAus;
-Schranke schrankeEin = {"Einfahrt", &servoEin, false, 0};
-Schranke schrankeAus = {"Ausfahrt", &servoAus, false, 0};
 Display displayEin = {"", "", 0, false};
 Display displayAus = {"", "", 0, false};
-
-Parkvorgang offen[KAPAZITAET];
-int anzahlOffen = 0;
-ArchivEintrag archiv[MAX_ARCHIV];
-int anzahlArchiv = 0;
-LogEintrag logbuch[MAX_LOG];
-int anzahlLog = 0;
 String sitzungen[MAX_SITZUNGEN];
 int naechsteSitzung = 0;
-
 bool fsOk = false;
-IPAddress pico1Ip;
-bool pico1Bekannt = false;
-uint32_t pico1Kontakt = 0;
-uint32_t letzterSync = 0;
 
 const char* CSS =
   "body{font-family:system-ui,Segoe UI,sans-serif;background:#f3f4f6;color:#111;margin:0}"
@@ -184,47 +127,6 @@ String json(const String& s) {
   return r;
 }
 
-String urlEncode(const String& s) {
-  const char* hex = "0123456789ABCDEF";
-  String r;
-  for (unsigned int i = 0; i < s.length(); i++) {
-    uint8_t c = (uint8_t)s[i];
-    if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {
-      r += (char)c;
-    } else {
-      r += '%';
-      r += hex[c >> 4];
-      r += hex[c & 15];
-    }
-  }
-  return r;
-}
-
-String wert(const String& text, const String& schluessel) {
-  int start = 0;
-  while (start < (int)text.length()) {
-    int ende = text.indexOf('\n', start);
-    if (ende < 0) ende = text.length();
-    String zeile = text.substring(start, ende);
-    zeile.trim();
-    if (zeile.startsWith(schluessel + "=")) return zeile.substring(schluessel.length() + 1);
-    start = ende + 1;
-  }
-  return "";
-}
-
-String feld(const String& zeile, int nummer) {
-  int start = 0;
-  for (int i = 0; i < nummer; i++) {
-    int p = zeile.indexOf('\t', start);
-    if (p < 0) return "";
-    start = p + 1;
-  }
-  int ende = zeile.indexOf('\t', start);
-  if (ende < 0) return zeile.substring(start);
-  return zeile.substring(start, ende);
-}
-
 String zeitText(uint32_t epoch) {
   if (epoch == 0) return "-";
   time_t t = (time_t)epoch + (time_t)uhr.tzMinuten * 60;
@@ -242,168 +144,12 @@ String geld(int32_t rappen) {
   return String(buf);
 }
 
-int freiePlaetze() {
-  int frei = KAPAZITAET - anzahlOffen;
-  return frei < 0 ? 0 : frei;
-}
-
 String anzeigeText() {
-  if (freiePlaetze() == 0) return MSG_BESETZT;
-  return "Freie Plätze: " + String(freiePlaetze());
+  if (parkhaus.freiePlaetze() == 0) return MSG_BESETZT;
+  return "Freie Plätze: " + String(parkhaus.freiePlaetze());
 }
 
-int finde(const String& kz) {
-  for (int i = 0; i < anzahlOffen; i++) {
-    if (offen[i].kz == kz) return i;
-  }
-  return -1;
-}
-
-// ---------- Speicherung (LittleFS, TC-17) ----------
-void speichereOffen() {
-  if (!fsOk) return;
-  File f = LittleFS.open("/offen.txt", "w");
-  if (!f) return;
-  for (int i = 0; i < anzahlOffen; i++) {
-    f.print(offen[i].kz); f.print('\t');
-    f.print(offen[i].einfahrt); f.print('\t');
-    f.println(offen[i].sync ? 1 : 0);
-  }
-  f.close();
-}
-
-void speichereArchiv() {
-  if (!fsOk) return;
-  File f = LittleFS.open("/archiv.txt", "w");
-  if (!f) return;
-  for (int i = 0; i < anzahlArchiv; i++) {
-    const ArchivEintrag& a = archiv[i];
-    f.print(a.kz); f.print('\t');
-    f.print(a.einfahrt); f.print('\t');
-    f.print(a.bezahlt); f.print('\t');
-    f.print(a.ausfahrt); f.print('\t');
-    f.println(a.rappen);
-  }
-  f.close();
-}
-
-void speichereLog() {
-  if (!fsOk) return;
-  File f = LittleFS.open("/logbuch.txt", "w");
-  if (!f) return;
-  for (int i = 0; i < anzahlLog; i++) {
-    f.print(logbuch[i].zeit); f.print('\t');
-    f.print(logbuch[i].benutzer); f.print('\t');
-    f.println(logbuch[i].text);
-  }
-  f.close();
-}
-
-void ladeAlles() {
-  anzahlOffen = 0;
-  anzahlArchiv = 0;
-  anzahlLog = 0;
-  if (!fsOk) return;
-
-  File f = LittleFS.open("/offen.txt", "r");
-  if (f) {
-    while (f.available() && anzahlOffen < KAPAZITAET) {
-      String z = f.readStringUntil('\n');
-      z.trim();
-      if (z.length() == 0) continue;
-      offen[anzahlOffen].kz = feld(z, 0);
-      offen[anzahlOffen].einfahrt = strtoul(feld(z, 1).c_str(), nullptr, 10);
-      offen[anzahlOffen].sync = feld(z, 2) == "1";
-      anzahlOffen++;
-    }
-    f.close();
-  }
-
-  f = LittleFS.open("/archiv.txt", "r");
-  if (f) {
-    while (f.available() && anzahlArchiv < MAX_ARCHIV) {
-      String z = f.readStringUntil('\n');
-      z.trim();
-      if (z.length() == 0) continue;
-      ArchivEintrag& a = archiv[anzahlArchiv];
-      a.kz = feld(z, 0);
-      a.einfahrt = strtoul(feld(z, 1).c_str(), nullptr, 10);
-      a.bezahlt = strtoul(feld(z, 2).c_str(), nullptr, 10);
-      a.ausfahrt = strtoul(feld(z, 3).c_str(), nullptr, 10);
-      a.rappen = atol(feld(z, 4).c_str());
-      anzahlArchiv++;
-    }
-    f.close();
-  }
-
-  f = LittleFS.open("/logbuch.txt", "r");
-  if (f) {
-    while (f.available() && anzahlLog < MAX_LOG) {
-      String z = f.readStringUntil('\n');
-      z.trim();
-      if (z.length() == 0) continue;
-      logbuch[anzahlLog].zeit = strtoul(feld(z, 0).c_str(), nullptr, 10);
-      logbuch[anzahlLog].benutzer = feld(z, 1);
-      logbuch[anzahlLog].text = feld(z, 2);
-      anzahlLog++;
-    }
-    f.close();
-  }
-}
-
-void archiviere(const Parkvorgang& p, uint32_t bezahlt, int32_t rappen) {
-  if (anzahlArchiv >= MAX_ARCHIV) {
-    for (int i = 0; i < MAX_ARCHIV - 1; i++) archiv[i] = archiv[i + 1];
-    anzahlArchiv--;
-  }
-  ArchivEintrag& a = archiv[anzahlArchiv++];
-  a.kz = p.kz;
-  a.einfahrt = p.einfahrt;
-  a.bezahlt = bezahlt;
-  a.ausfahrt = uhr.jetzt();
-  a.rappen = rappen;
-  speichereArchiv();
-}
-
-void protokolliere(const String& benutzer, const String& text) {
-  if (anzahlLog >= MAX_LOG) {
-    for (int i = 0; i < MAX_LOG - 1; i++) logbuch[i] = logbuch[i + 1];
-    anzahlLog--;
-  }
-  logbuch[anzahlLog].zeit = uhr.jetzt();
-  logbuch[anzahlLog].benutzer = benutzer;
-  logbuch[anzahlLog].text = text;
-  anzahlLog++;
-  speichereLog();
-  Serial.println("Logbuch: " + benutzer + " – " + text);
-}
-
-// ---------- Schranken und Display ----------
-void oeffne(Schranke& s) {
-  s.servo->write(WINKEL_OFFEN);
-  s.offen = true;
-  s.seit = millis();
-  Serial.printf("Schranke %s offen\n", s.name);
-}
-
-void schrankenAktualisieren() {
-  Schranke* alle[] = {&schrankeEin, &schrankeAus};
-  for (Schranke* s : alle) {
-    if (s->offen && millis() - s->seit >= OFFEN_DAUER_MS) {
-      s->servo->write(WINKEL_ZU);
-      s->offen = false;
-      Serial.printf("Schranke %s geschlossen\n", s->name);
-    }
-  }
-  // LED nur bei Änderung schalten (beim Pico W läuft die LED über den WLAN-Chip)
-  static bool ledAn = false;
-  bool sollAn = schrankeEin.offen || schrankeAus.offen;
-  if (sollAn != ledAn) {
-    digitalWrite(LED_BUILTIN, sollAn ? HIGH : LOW);
-    ledAn = sollAn;
-  }
-}
-
+// ---------- Display ----------
 void zeige(Display& d, const String& text, const char* klasse) {
   d.text = text;
   d.klasse = klasse;
@@ -411,81 +157,38 @@ void zeige(Display& d, const String& text, const char* klasse) {
   d.aktiv = true;
 }
 
+void zeige(Display& d, const Ergebnis& e) { zeige(d, ard(e.meldung), e.fehler ? "err" : "ok"); }
+
 bool meldungAktiv(const Display& d) {
   return d.aktiv && millis() - d.seit < MELDUNG_DAUER_MS;
 }
 
 String displayText(const Display& d, bool istEinfahrt) {
   if (meldungAktiv(d)) return d.text;
-  if (istEinfahrt && freiePlaetze() == 0) return MSG_BESETZT;
+  if (istEinfahrt && parkhaus.freiePlaetze() == 0) return MSG_BESETZT;
   if (istEinfahrt) return "Bitte vorfahren. Kennzeichen wird erfasst.";
   return "Bitte vorfahren. Gute Fahrt!";
 }
 
 String displayKlasse(const Display& d, bool istEinfahrt) {
   if (meldungAktiv(d)) return d.klasse;
-  if (istEinfahrt && freiePlaetze() == 0) return "err";
+  if (istEinfahrt && parkhaus.freiePlaetze() == 0) return "err";
   return "";
 }
 
-String schrankenText(const Schranke& s) {
-  if (s.offen) return "Schranke offen";
+String schrankenText(bool offen) {
+  if (offen) return "Schranke offen";
   return "Schranke geschlossen";
 }
 
-// ---------- Kommunikation mit Pico 1 ----------
-bool pico1Online() {
-  return pico1Bekannt && millis() - pico1Kontakt < PICO1_ONLINE_MS;
-}
-
-bool pico1Anfrage(const String& pfad, String& antwort) {
-  if (!pico1Bekannt) return false;
-  WiFiClient client;
-  HTTPClient http;
-  http.setTimeout(HTTP_TIMEOUT_MS);
-  String url = "http://" + pico1Ip.toString() + pfad;
-  url += (pfad.indexOf('?') < 0) ? "?" : "&";
-  url += "key=" + String(API_KEY);
-  if (uhr.gueltig) url += "&t=" + String(uhr.jetzt()) + "&tz=" + String(uhr.tzMinuten);
-  if (!http.begin(client, url)) return false;
-  int code = http.GET();
-  bool ok = (code == 200);
-  if (ok) {
-    antwort = http.getString();
-    pico1Kontakt = millis();
+// LED nur bei Änderung schalten (beim Pico W läuft die LED über den WLAN-Chip)
+void ledAktualisieren() {
+  static bool ledAn = false;
+  bool sollAn = parkhaus.einfahrtOffen() || parkhaus.ausfahrtOffen();
+  if (sollAn != ledAn) {
+    digitalWrite(LED_BUILTIN, sollAn ? HIGH : LOW);
+    ledAn = sollAn;
   }
-  http.end();
-  return ok;
-}
-
-// Einfahrten, die Pico 1 noch nicht kennt, nachliefern (z.B. nach WLAN-Unterbruch)
-void synchronisiere() {
-  if (!pico1Online() || millis() - letzterSync < SYNC_INTERVALL_MS) return;
-  letzterSync = millis();
-  for (int i = 0; i < anzahlOffen; i++) {
-    if (offen[i].sync) continue;
-    String antwort;
-    String pfad = "/api/einfahrt?kz=" + urlEncode(offen[i].kz) + "&einfahrt=" + String(offen[i].einfahrt);
-    if (pico1Anfrage(pfad, antwort) && antwort.startsWith("ok")) {
-      offen[i].sync = true;
-      speichereOffen();
-    }
-    return;  // höchstens eine Anfrage pro Durchlauf, damit die Weboberfläche flüssig bleibt
-  }
-}
-
-// Der Ausfahrts-Servo kann an Pico 2 (GP9) oder an Pico 1 (GP8) hängen.
-// Rückgabe false = Pico 1 hat den Öffnungsbefehl nicht bestätigt, die Schranke ist zu (F-003).
-bool oeffneAusfahrt() {
-  if (AUSFAHRT_SERVO_AN_PICO1) {
-    String antwort;
-    if (!pico1Anfrage("/api/schranke", antwort) || !antwort.startsWith("ok")) {
-      Serial.println("Ausfahrtsschranke: Pico 1 hat den Befehl nicht bestätigt");
-      return false;
-    }
-  }
-  oeffne(schrankeAus);
-  return true;
 }
 
 // ---------- Admin-Login ----------
@@ -524,8 +227,8 @@ String kopf(const String& titel) {
 
 String navigation() {
   String h = "<nav><a href='/'>Kamera-Simulation</a><a href='/anzeige'>Anzeige</a><a href='/admin'>Admin-Panel</a>";
-  if (pico1Bekannt) {
-    h += "<a href='http://" + pico1Ip.toString() + "/'>Kasse (Pico 1)</a>";
+  if (kasse.bekannt()) {
+    h += "<a href='http://" + kasse.ip().toString() + "/'>Kasse (Pico 1)</a>";
   }
   h += "</nav>";
   return h;
@@ -537,7 +240,7 @@ String fuss() {
   h += " · Uhrzeit ";
   h += uhr.gueltig ? zeitText(uhr.jetzt()) : String("nicht gesetzt");
   h += " · Pico 1: ";
-  if (pico1Online()) h += "verbunden (" + pico1Ip.toString() + ")";
+  if (kasse.erreichbar()) h += "verbunden (" + kasse.ip().toString() + ")";
   else h += "nicht erreichbar";
   h += "</footer>";
   if (!uhr.gueltig) {
@@ -575,7 +278,7 @@ void weiterleiten(const String& ziel) {
 }
 
 String spurHtml(const char* titel, const char* aktion, const char* spur, const char* dispId, const char* schId,
-                const Display& d, const Schranke& s, bool istEinfahrt) {
+                const Display& d, bool offen, bool istEinfahrt) {
   String h = "<section class='karte'><h2>";
   h += titel;
   h += "</h2><div id='";
@@ -584,8 +287,8 @@ String spurHtml(const char* titel, const char* aktion, const char* spur, const c
   h += "<p><b id='";
   h += schId;
   h += "' class='";
-  h += s.offen ? "offen" : "zu";
-  h += "'>" + schrankenText(s) + "</b></p>";
+  h += offen ? "offen" : "zu";
+  h += "'>" + schrankenText(offen) + "</b></p>";
   h += "<form method='post' action='";
   h += aktion;
   h += "' accept-charset='UTF-8'><input name='kz' placeholder='z.B. ZH 123456' autocomplete='off'> "
@@ -601,10 +304,10 @@ void seiteKamera() {
   String h = kopf("Kamera-Simulation");
   h += "<h1>Parkhaus – Kamera-Simulation</h1>";
   h += navigation();
-  String klasse = freiePlaetze() == 0 ? "anzeige voll" : "anzeige";
+  String klasse = parkhaus.freiePlaetze() == 0 ? "anzeige voll" : "anzeige";
   h += "<div class='karte'><div id='anzeige' class='" + klasse + "'>" + anzeigeText() + "</div></div>";
-  h += spurHtml("Einfahrt", "/einfahrt", "einfahrt", "dispEin", "schEin", displayEin, schrankeEin, true);
-  h += spurHtml("Ausfahrt", "/ausfahrt", "ausfahrt", "dispAus", "schAus", displayAus, schrankeAus, false);
+  h += spurHtml("Einfahrt", "/einfahrt", "einfahrt", "dispEin", "schEin", displayEin, parkhaus.einfahrtOffen(), true);
+  h += spurHtml("Ausfahrt", "/ausfahrt", "ausfahrt", "dispAus", "schAus", displayAus, parkhaus.ausfahrtOffen(), false);
   h += STATUS_SKRIPT;
   h += fuss();
   sendeSeite(h);
@@ -614,7 +317,7 @@ void seiteAnzeige() {
   String h = kopf("Anzeige");
   h += "<script>document.body.dataset.gross='1'</script>";
   h += navigation();
-  String klasse = freiePlaetze() == 0 ? "anzeige gross voll" : "anzeige gross";
+  String klasse = parkhaus.freiePlaetze() == 0 ? "anzeige gross voll" : "anzeige gross";
   h += "<div class='karte'><div id='anzeige' class='" + klasse + "'>" + anzeigeText() + "</div></div>";
   h += STATUS_SKRIPT;
   h += fuss();
@@ -622,69 +325,18 @@ void seiteAnzeige() {
 }
 
 void aktionEinfahrt() {
-  String kz = normalisiereKennzeichen(server.arg("kz"));
-  if (!kennzeichenGueltig(kz)) {
-    zeige(displayEin, MSG_UNLESBAR, "err");
-  } else if (freiePlaetze() == 0) {
-    zeige(displayEin, MSG_BESETZT, "err");
-  } else if (finde(kz) >= 0) {
-    zeige(displayEin, "Fahrzeug " + kz + " ist bereits im Parkhaus.", "err");
-  } else if (!uhr.gueltig) {
-    zeige(displayEin, "Uhrzeit nicht gesetzt. Bitte Seite neu laden.", "err");
-  } else {
-    Parkvorgang& p = offen[anzahlOffen++];
-    p.kz = kz;
-    p.einfahrt = uhr.jetzt();
-    p.sync = false;
-    speichereOffen();  // erst speichern, dann öffnen (US 1)
-    oeffne(schrankeEin);
-    zeige(displayEin, "Willkommen " + kz + ". Schranke offen.", "ok");
-    letzterSync = millis() - SYNC_INTERVALL_MS;  // sofort an Pico 1 melden
-  }
+  zeige(displayEin, parkhaus.einfahrt(std_(server.arg("kz"))));
   weiterleiten("/");
 }
 
 void aktionAusfahrt() {
-  String kz = normalisiereKennzeichen(server.arg("kz"));
-  int i = kennzeichenGueltig(kz) ? finde(kz) : -1;
-  if (i < 0) {
-    zeige(displayAus, MSG_UNLESBAR, "err");
-    weiterleiten("/");
-    return;
-  }
-
-  String antwort;
-  if (!pico1Online() || !pico1Anfrage("/api/status?kz=" + urlEncode(kz), antwort)) {
-    // Ohne Antwort der Kasse bleibt die Schranke zu (TC-13)
-    zeige(displayAus, MSG_SYSTEM_AUS, "err");
-    weiterleiten("/");
-    return;
-  }
-
-  if (wert(antwort, "status") == "bezahlt") {
-    // Zuerst öffnen, erst danach archivieren: geht der Befehl verloren, bleibt der Parkvorgang offen
-    if (!oeffneAusfahrt()) {
-      zeige(displayAus, MSG_SYSTEM_AUS, "err");
-      weiterleiten("/");
-      return;
-    }
-    Parkvorgang p = offen[i];
-    for (int k = i; k < anzahlOffen - 1; k++) offen[k] = offen[k + 1];
-    anzahlOffen--;
-    speichereOffen();
-    archiviere(p, strtoul(wert(antwort, "bezahlt").c_str(), nullptr, 10), atol(wert(antwort, "rappen").c_str()));
-    zeige(displayAus, "Gute Fahrt! Schranke offen.", "ok");
-    String egal;
-    pico1Anfrage("/api/ausfahrt?kz=" + urlEncode(kz), egal);
-  } else {
-    zeige(displayAus, MSG_NICHT_BEZAHLT, "err");
-  }
+  zeige(displayAus, parkhaus.ausfahrt(std_(server.arg("kz"))));
   weiterleiten("/");
 }
 
 void aktionHilfe() {
   bool einfahrtSpur = server.arg("spur") == "einfahrt";
-  protokolliere("Gast", einfahrtSpur ? "Hilfeknopf gedrückt (Einfahrt)" : "Hilfeknopf gedrückt (Ausfahrt)");
+  parkhaus.hilfeknopf(einfahrtSpur);
   zeige(einfahrtSpur ? displayEin : displayAus, MSG_HILFE, "");
   weiterleiten("/");
 }
@@ -748,45 +400,49 @@ void seiteAdmin() {
     h += "<p class='msg fehler'>System zurückgesetzt, aber die Kasse (Pico 1) war nicht erreichbar.</p>";
 
   h += "<section class='karte'><h2>Status</h2><div id='anzeige' class='";
-  h += freiePlaetze() == 0 ? "anzeige voll" : "anzeige";
+  h += parkhaus.freiePlaetze() == 0 ? "anzeige voll" : "anzeige";
   h += "'>" + anzeigeText() + "</div>";
   h += "<p>Angemeldet als <b>" + String(ADMIN_BENUTZER) + "</b> · <a href='/admin/logout'>Abmelden</a></p>";
   h += "<p>Uhrzeit: " + (uhr.gueltig ? zeitText(uhr.jetzt()) : String("nicht gesetzt")) + "<br>Kasse (Pico 1): ";
-  if (pico1Online()) h += "verbunden, " + pico1Ip.toString();
+  if (kasse.erreichbar()) h += "verbunden, " + kasse.ip().toString();
   else h += "nicht erreichbar";
   h += "</p></section>";
 
   h += "<section class='karte'><h2>Schranken manuell steuern</h2>";
-  h += "<p>Einfahrt: <b id='schEin' class='" + String(schrankeEin.offen ? "offen" : "zu") + "'>" +
-       schrankenText(schrankeEin) + "</b> · Ausfahrt: <b id='schAus' class='" +
-       String(schrankeAus.offen ? "offen" : "zu") + "'>" + schrankenText(schrankeAus) + "</b></p>";
+  h += "<p>Einfahrt: <b id='schEin' class='" + String(parkhaus.einfahrtOffen() ? "offen" : "zu") + "'>" +
+       schrankenText(parkhaus.einfahrtOffen()) + "</b> · Ausfahrt: <b id='schAus' class='" +
+       String(parkhaus.ausfahrtOffen() ? "offen" : "zu") + "'>" + schrankenText(parkhaus.ausfahrtOffen()) +
+       "</b></p>";
   h += "<form method='post' action='/admin/oeffnen?schranke=einfahrt' style='display:inline'>"
        "<button>Einfahrt manuell öffnen</button></form>";
   h += "<form method='post' action='/admin/oeffnen?schranke=ausfahrt' style='display:inline'>"
        "<button>Ausfahrt manuell öffnen</button></form></section>";
 
-  h += "<section class='karte'><h2>Offene Parkvorgänge (" + String(anzahlOffen) + ")</h2><table>"
+  const std::vector<Parkvorgang>& offene = parkhaus.offene();
+  h += "<section class='karte'><h2>Offene Parkvorgänge (" + String((int)offene.size()) + ")</h2><table>"
        "<tr><th>Kennzeichen</th><th>Einfahrt</th><th>An Kasse übermittelt</th></tr>";
-  for (int i = 0; i < anzahlOffen; i++) {
-    h += "<tr><td>" + html(offen[i].kz) + "</td><td>" + zeitText(offen[i].einfahrt) + "</td><td>";
-    h += offen[i].sync ? "ja" : "nein";
+  for (const Parkvorgang& p : offene) {
+    h += "<tr><td>" + html(ard(p.kz)) + "</td><td>" + zeitText(p.einfahrt) + "</td><td>";
+    h += p.sync ? "ja" : "nein";
     h += "</td></tr>";
   }
   h += "</table></section>";
 
+  const std::vector<ArchivEintrag>& archiv = speicher.archiv();
   h += "<section class='karte'><h2>Archiv</h2><table>"
        "<tr><th>Kennzeichen</th><th>Einfahrt</th><th>Zahlung</th><th>Ausfahrt</th><th>Betrag</th></tr>";
-  for (int i = anzahlArchiv - 1; i >= 0; i--) {
+  for (int i = (int)archiv.size() - 1; i >= 0; i--) {
     const ArchivEintrag& a = archiv[i];
-    h += "<tr><td>" + html(a.kz) + "</td><td>" + zeitText(a.einfahrt) + "</td><td>" + zeitText(a.bezahlt) +
+    h += "<tr><td>" + html(ard(a.kz)) + "</td><td>" + zeitText(a.einfahrt) + "</td><td>" + zeitText(a.bezahlt) +
          "</td><td>" + zeitText(a.ausfahrt) + "</td><td>" + geld(a.rappen) + "</td></tr>";
   }
   h += "</table></section>";
 
+  const std::vector<LogEintrag>& log = logbuch.eintraege();
   h += "<section class='karte'><h2>Logbuch</h2><table><tr><th>Uhrzeit</th><th>Benutzer</th><th>Ereignis</th></tr>";
-  for (int i = anzahlLog - 1; i >= 0; i--) {
-    h += "<tr><td>" + zeitText(logbuch[i].zeit) + "</td><td>" + html(logbuch[i].benutzer) + "</td><td>" +
-         html(logbuch[i].text) + "</td></tr>";
+  for (int i = (int)log.size() - 1; i >= 0; i--) {
+    h += "<tr><td>" + zeitText(log[i].zeit) + "</td><td>" + html(log[i].benutzer) + "</td><td>" + html(log[i].text) +
+         "</td></tr>";
   }
   h += "</table></section>";
 
@@ -804,17 +460,11 @@ void aktionManuellOeffnen() {
   if (loginNoetig()) return;
   String schranke = server.arg("schranke");
   if (schranke == "einfahrt") {
-    oeffne(schrankeEin);  // auch bei «Besetzt», z.B. für Rettungsfahrzeuge (TC-09)
-    protokolliere(ADMIN_BENUTZER, "manuelle Öffnung Einfahrt");
+    parkhaus.einfahrtManuellOeffnen(ADMIN_BENUTZER);  // auch bei «Besetzt» (TC-09)
     weiterleiten("/admin?msg=einfahrt");
   } else if (schranke == "ausfahrt") {
-    if (oeffneAusfahrt()) {
-      protokolliere(ADMIN_BENUTZER, "manuelle Öffnung Ausfahrt");
-      weiterleiten("/admin?msg=ausfahrt");
-    } else {
-      protokolliere(ADMIN_BENUTZER, "manuelle Öffnung Ausfahrt fehlgeschlagen (Kasse nicht erreichbar)");
-      weiterleiten("/admin?msg=ausfahrt-fehler");
-    }
+    bool ok = parkhaus.ausfahrtManuellOeffnen(ADMIN_BENUTZER);
+    weiterleiten(ok ? "/admin?msg=ausfahrt" : "/admin?msg=ausfahrt-fehler");
   } else {
     weiterleiten("/admin");
   }
@@ -826,32 +476,22 @@ void aktionReset() {
     weiterleiten("/admin");
     return;
   }
-  anzahlOffen = 0;
-  speichereOffen();
-  anzahlArchiv = 0;
-  speichereArchiv();
-  if (fsOk) {
-    LittleFS.remove("/logbuch_alt.txt");
-    LittleFS.rename("/logbuch.txt", "/logbuch_alt.txt");
-  }
-  anzahlLog = 0;
   displayEin.aktiv = false;
   displayAus.aktiv = false;
-  protokolliere(ADMIN_BENUTZER, "System zurückgesetzt");
-  String antwort;
-  bool kasseOk = pico1Anfrage("/api/reset", antwort);
+  bool kasseOk = parkhaus.zuruecksetzen(ADMIN_BENUTZER);
   weiterleiten(kasseOk ? "/admin?msg=reset" : "/admin?msg=reset-teilweise");
 }
 
 // ---------- API ----------
 void apiState() {
-  String j = "{\"frei\":" + String(freiePlaetze());
+  int frei = parkhaus.freiePlaetze();
+  String j = "{\"frei\":" + String(frei);
   j += ",\"voll\":";
-  j += freiePlaetze() == 0 ? "true" : "false";
+  j += frei == 0 ? "true" : "false";
   j += ",\"ein\":";
-  j += schrankeEin.offen ? "true" : "false";
+  j += parkhaus.einfahrtOffen() ? "true" : "false";
   j += ",\"aus\":";
-  j += schrankeAus.offen ? "true" : "false";
+  j += parkhaus.ausfahrtOffen() ? "true" : "false";
   j += ",\"dispEin\":\"" + json(displayText(displayEin, true)) + "\"";
   j += ",\"klEin\":\"" + displayKlasse(displayEin, true) + "\"";
   j += ",\"dispAus\":\"" + json(displayText(displayAus, false)) + "\"";
@@ -876,12 +516,10 @@ void apiHello() {
     return;
   }
   IPAddress ip = server.client().remoteIP();
-  if (!pico1Bekannt || ip != pico1Ip) {
+  if (!kasse.bekannt() || ip != kasse.ip()) {
     Serial.println("Pico 1 (Kasse) gefunden: " + ip.toString());
   }
-  pico1Ip = ip;
-  pico1Bekannt = true;
-  pico1Kontakt = millis();
+  kasse.gemeldet(ip);
   // Nach einem Neustart von Pico 2 die Uhrzeit von Pico 1 zurückholen
   if (!uhr.gueltig && server.arg("ok") == "1") {
     uhr.setzen(strtoul(server.arg("t").c_str(), nullptr, 10), atol(server.arg("tz").c_str()));
@@ -897,15 +535,15 @@ void setup() {
   Serial.println("Parksystem Pico 2 (Schranken) startet");
 
   pinMode(LED_BUILTIN, OUTPUT);
-  servoEin.attach(PIN_SERVO_EINFAHRT, 500, 2400);
-  servoAus.attach(PIN_SERVO_AUSFAHRT, 500, 2400);
-  servoEin.write(WINKEL_ZU);
-  servoAus.write(WINKEL_ZU);
+  servoEinfahrt.begin();
+  servoAusfahrt.begin();
 
   fsOk = LittleFS.begin();
   if (!fsOk) Serial.println("WARNUNG: LittleFS nicht verfügbar (Flash Size mit FS wählen). Daten nur im RAM.");
-  ladeAlles();
-  Serial.printf("%d offene Parkvorgänge geladen\n", anzahlOffen);
+  speicher.begin(fsOk);
+  logbuch.begin(fsOk);
+  parkhaus.starten();
+  Serial.printf("%d offene Parkvorgänge geladen\n", (int)parkhaus.offene().size());
 
   // IP fest setzen: je nach Version des Pico-Cores ist der Standard 192.168.4.1 oder 192.168.42.1
   WiFi.mode(WIFI_AP);
@@ -943,7 +581,7 @@ void seriellerStatus() {
     Serial.println("WLAN " + String(WLAN_SSID) + ", Kamera-Simulation unter http://192.168.42.1/");
     Serial.println("LittleFS: " + String(fsOk ? "ok" : "nicht verfügbar") + ", " + anzeigeText() +
                    ", Uhrzeit: " + (uhr.gueltig ? zeitText(uhr.jetzt()) : String("nicht gesetzt")) +
-                   ", Pico 1: " + (pico1Online() ? pico1Ip.toString() : String("nicht erreichbar")));
+                   ", Pico 1: " + (kasse.erreichbar() ? kasse.ip().toString() : String("nicht erreichbar")));
   }
   warVerbunden = verbunden;
 }
@@ -951,6 +589,6 @@ void seriellerStatus() {
 void loop() {
   seriellerStatus();
   server.handleClient();
-  schrankenAktualisieren();
-  synchronisiere();
+  parkhaus.aktualisieren();
+  ledAktualisieren();
 }
