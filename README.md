@@ -31,6 +31,8 @@ Ergebnis bei uns: **Pico 2: 25 Tests, Pico 1: 21 Tests, alle bestanden.**
 
 Die Firmware für den Pico wird wie bisher gebaut (`pio run -e pico -t upload` oder Arduino IDE). Die Tests werden dabei nicht mitkompiliert.
 
+**Funktion auf den Picos:** Nach dem Umbau haben wir Firmware 1.2.0 auf beide Picos geladen und den Hauptablauf von Hand geprüft: Einfahrt, Bezahlung an der Kasse, Ausfahrt und manuelle Öffnung der Ausfahrt im Admin-Panel. Alles hat funktioniert wie mit Firmware 1.1.0.
+
 ### Aufbau: Logik von der Hardware getrennt
 
 Jeder Sketch-Ordner ist gleich aufgebaut:
