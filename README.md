@@ -313,6 +313,7 @@ parksystem/
 │       └── test_parkhaus/       25 Tests
 └── docs/
     ├── Testkonzept_Parksystem_v1.1.pdf
+    ├── Testprotokoll_Parksystem.pdf   Testlauf, Fehlerberichte, Retest (A01-04)
     └── aufbau.jpeg
 ```
 
@@ -322,7 +323,7 @@ parksystem/
 
 Die manuellen Testfälle TC-01 bis TC-17 stehen im [Testkonzept](docs/Testkonzept_Parksystem_v1.1.pdf). Vor jedem Testfall aus Block A wird im Admin-Panel «System zurücksetzen» ausgeführt.
 
-Beim Testlauf (Auftrag A01-04, Testprotokoll) sind zwei Testfälle dazugekommen. Sie prüfen die Korrekturen F-002 und F-003:
+Beim Testlauf (Auftrag A01-04, [Testprotokoll](docs/Testprotokoll_Parksystem.pdf), Anhang A) sind zwei Testfälle dazugekommen. Sie prüfen die Korrekturen F-002 und F-003:
 
 | Testfall | Vorgehen | Erwartetes Resultat |
 |---|---|---|
