@@ -153,8 +153,8 @@ Pico 1 (Kasse) ist gleich aufgebaut: `Kassenlogik(Uhr, VorgangSpeicher, Schranke
 | TC-15 Login ins Admin-Panel | – | – | ✘ |
 | TC-16 Zählung der freien Plätze | `test_TC16_freie_plaetze_werden_gezaehlt` | SchrankeMock, KasseStub | ✔ |
 | TC-17 Neustart von Pico 2 | `test_TC17_offene_parkvorgaenge_ueberstehen_neustart` (Pico 2), `test_TC17_zahlungen_ueberstehen_neustart` (Pico 1) | FakeSpeicher | ◐ |
-| TC-18 Tarifwechsel an der 15-Minuten-Grenze (neu, Testkonzept 1.2) | `test_TC18_betrag_aendert_sich_an_der_15_minuten_grenze` | FakeUhr | ✔ |
-| TC-19 Notfall-Öffnung Ausfahrt bei ausgefallener Kasse (neu) | `test_TC19_ausfahrt_manuell_kasse_aus_meldet_keine_oeffnung`, `test_F003_bezahlt_aber_schranke_nicht_bestaetigt_bleibt_offen` | SchrankeMock (`bestaetigt = false`), LogbuchMock | ✔ |
+| TC-18 Tarifwechsel an der 15-Minuten-Grenze (neu, siehe «Manuelle Tests») | `test_TC18_betrag_aendert_sich_an_der_15_minuten_grenze` | FakeUhr | ✔ |
+| TC-19 Notfall-Öffnung Ausfahrt bei ausgefallener Kasse (neu, siehe «Manuelle Tests») | `test_TC19_ausfahrt_manuell_kasse_aus_meldet_keine_oeffnung`, `test_F003_bezahlt_aber_schranke_nicht_bestaetigt_bleibt_offen` | SchrankeMock (`bestaetigt = false`), LogbuchMock | ✔ |
 
 Zusätzliche Tests ohne eigenen Testfall im Testkonzept: Schranken schliessen nach genau 5 Sekunden (beide Picos), Einfahrt wird an Pico 1 gemeldet, doppelte Einfahrt, Einfahrt ohne Uhrzeit, zweite Zahlung während der Karenzzeit, höchstens 30 Parkvorgänge in der Kasse, Reset, Hilfeknopf.
 
@@ -271,7 +271,7 @@ Die Arduino IDE kompiliert die Dateien in `src/` automatisch mit, der Ordner `te
 | Kamera-Simulation (Einfahrt/Ausfahrt) | http://192.168.42.1/ |
 | Anzeige freie Plätze | http://192.168.42.1/anzeige |
 | Admin-Panel | http://192.168.42.1/admin |
-| Kasse (Pico 1) | Link «Kasse (Pico 1)» in der Navigation von Pico 2, die IP steht auch im seriellen Monitor von Pico 1 |
+| Kasse (Pico 1) | http://192.168.42.2/ (feste IP seit Firmware 1.1.0, F-001) oder Link «Kasse (Pico 1)» in der Navigation von Pico 2 |
 
 Der serielle Monitor (115200 Baud) zeigt bei beiden Picos, was passiert (Einfahrt, Zahlung, Schranke offen/zu, Logbuch).
 
@@ -320,4 +320,13 @@ parksystem/
 
 ## Manuelle Tests
 
-Die manuellen Testfälle TC-01 bis TC-17 stehen im [Testkonzept](docs/Testkonzept_Parksystem_v1.1.pdf). Vor jedem Testfall aus Block A wird im Admin-Panel «System zurücksetzen» ausgeführt. Welche Teile davon jetzt automatisch geprüft werden, steht oben unter «Übersicht der automatisierten Testfälle».
+Die manuellen Testfälle TC-01 bis TC-17 stehen im [Testkonzept](docs/Testkonzept_Parksystem_v1.1.pdf). Vor jedem Testfall aus Block A wird im Admin-Panel «System zurücksetzen» ausgeführt.
+
+Beim Testlauf (Auftrag A01-04, Testprotokoll) sind zwei Testfälle dazugekommen. Sie prüfen die Korrekturen F-002 und F-003:
+
+| Testfall | Vorgehen | Erwartetes Resultat |
+|---|---|---|
+| TC-18 Tarifwechsel an der 15-Minuten-Grenze | Fahrzeug einfahren lassen, bei ca. 14:40 Min. Parkdauer die Kasse öffnen (Betrag CHF 1.50), erst nach 15:00 Min. auf «Bezahlen» klicken | Meldung «Der Betrag hat sich inzwischen geändert. Bitte neuen Betrag prüfen.», neuer Betrag CHF 3.00, es wird nichts gebucht |
+| TC-19 Notfall-Öffnung Ausfahrt bei ausgefallener Kasse | Pico 1 vom Strom trennen, im Admin-Panel «Ausfahrt manuell öffnen» | Meldung «Ausfahrtsschranke NICHT geöffnet …», Logbuch «manuelle Öffnung Ausfahrt fehlgeschlagen (Kasse nicht erreichbar)», keine falsche Erfolgsmeldung |
+
+Welche Teile der manuellen Testfälle jetzt automatisch geprüft werden, steht oben unter «Übersicht der automatisierten Testfälle».
