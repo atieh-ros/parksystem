@@ -149,6 +149,17 @@ String anzeigeText() {
   return "Freie Plätze: " + String(parkhaus.freiePlaetze());
 }
 
+// CSS-Klasse der Anzeige freie Plätze: rot, wenn das Parkhaus voll ist
+String anzeigeKlasse(bool gross) {
+  String klasse = gross ? "anzeige gross" : "anzeige";
+  if (parkhaus.freiePlaetze() == 0) klasse += " voll";
+  return klasse;
+}
+
+String aktuelleUhrzeitText() {
+  return uhr.gueltig ? zeitText(uhr.jetzt()) : String("nicht gesetzt");
+}
+
 // ---------- Display ----------
 void zeige(Display& d, const String& text, const char* klasse) {
   d.text = text;
@@ -179,6 +190,11 @@ String displayKlasse(const Display& d, bool istEinfahrt) {
 String schrankenText(bool offen) {
   if (offen) return "Schranke offen";
   return "Schranke geschlossen";
+}
+
+// z.B. <b id='schEin' class='offen'>Schranke offen</b>, wird von STATUS_SKRIPT jede Sekunde aktualisiert
+String schrankenStatusHtml(const char* id, bool offen) {
+  return "<b id='" + String(id) + "' class='" + (offen ? "offen" : "zu") + "'>" + schrankenText(offen) + "</b>";
 }
 
 // LED nur bei Änderung schalten (beim Pico W läuft die LED über den WLAN-Chip)
@@ -238,7 +254,7 @@ String fuss() {
   String h = "<footer>Pico 2 – Schranken · Firmware ";
   h += FIRMWARE_VERSION;
   h += " · Uhrzeit ";
-  h += uhr.gueltig ? zeitText(uhr.jetzt()) : String("nicht gesetzt");
+  h += aktuelleUhrzeitText();
   h += " · Pico 1: ";
   if (kasse.erreichbar()) h += "verbunden (" + kasse.ip().toString() + ")";
   else h += "nicht erreichbar";
@@ -284,11 +300,7 @@ String spurHtml(const char* titel, const char* aktion, const char* spur, const c
   h += "</h2><div id='";
   h += dispId;
   h += "' class='display " + displayKlasse(d, istEinfahrt) + "'>" + html(displayText(d, istEinfahrt)) + "</div>";
-  h += "<p><b id='";
-  h += schId;
-  h += "' class='";
-  h += offen ? "offen" : "zu";
-  h += "'>" + schrankenText(offen) + "</b></p>";
+  h += "<p>" + schrankenStatusHtml(schId, offen) + "</p>";
   h += "<form method='post' action='";
   h += aktion;
   h += "' accept-charset='UTF-8'><input name='kz' placeholder='z.B. ZH 123456' autocomplete='off'> "
@@ -304,8 +316,7 @@ void seiteKamera() {
   String h = kopf("Kamera-Simulation");
   h += "<h1>Parkhaus – Kamera-Simulation</h1>";
   h += navigation();
-  String klasse = parkhaus.freiePlaetze() == 0 ? "anzeige voll" : "anzeige";
-  h += "<div class='karte'><div id='anzeige' class='" + klasse + "'>" + anzeigeText() + "</div></div>";
+  h += "<div class='karte'><div id='anzeige' class='" + anzeigeKlasse(false) + "'>" + anzeigeText() + "</div></div>";
   h += spurHtml("Einfahrt", "/einfahrt", "einfahrt", "dispEin", "schEin", displayEin, parkhaus.einfahrtOffen(), true);
   h += spurHtml("Ausfahrt", "/ausfahrt", "ausfahrt", "dispAus", "schAus", displayAus, parkhaus.ausfahrtOffen(), false);
   h += STATUS_SKRIPT;
@@ -317,8 +328,7 @@ void seiteAnzeige() {
   String h = kopf("Anzeige");
   h += "<script>document.body.dataset.gross='1'</script>";
   h += navigation();
-  String klasse = parkhaus.freiePlaetze() == 0 ? "anzeige gross voll" : "anzeige gross";
-  h += "<div class='karte'><div id='anzeige' class='" + klasse + "'>" + anzeigeText() + "</div></div>";
+  h += "<div class='karte'><div id='anzeige' class='" + anzeigeKlasse(true) + "'>" + anzeigeText() + "</div></div>";
   h += STATUS_SKRIPT;
   h += fuss();
   sendeSeite(h);
@@ -399,20 +409,16 @@ void seiteAdmin() {
   else if (msg == "reset-teilweise")
     h += "<p class='msg fehler'>System zurückgesetzt, aber die Kasse (Pico 1) war nicht erreichbar.</p>";
 
-  h += "<section class='karte'><h2>Status</h2><div id='anzeige' class='";
-  h += parkhaus.freiePlaetze() == 0 ? "anzeige voll" : "anzeige";
-  h += "'>" + anzeigeText() + "</div>";
+  h += "<section class='karte'><h2>Status</h2><div id='anzeige' class='" + anzeigeKlasse(false) + "'>" + anzeigeText() + "</div>";
   h += "<p>Angemeldet als <b>" + String(ADMIN_BENUTZER) + "</b> · <a href='/admin/logout'>Abmelden</a></p>";
-  h += "<p>Uhrzeit: " + (uhr.gueltig ? zeitText(uhr.jetzt()) : String("nicht gesetzt")) + "<br>Kasse (Pico 1): ";
+  h += "<p>Uhrzeit: " + aktuelleUhrzeitText() + "<br>Kasse (Pico 1): ";
   if (kasse.erreichbar()) h += "verbunden, " + kasse.ip().toString();
   else h += "nicht erreichbar";
   h += "</p></section>";
 
   h += "<section class='karte'><h2>Schranken manuell steuern</h2>";
-  h += "<p>Einfahrt: <b id='schEin' class='" + String(parkhaus.einfahrtOffen() ? "offen" : "zu") + "'>" +
-       schrankenText(parkhaus.einfahrtOffen()) + "</b> · Ausfahrt: <b id='schAus' class='" +
-       String(parkhaus.ausfahrtOffen() ? "offen" : "zu") + "'>" + schrankenText(parkhaus.ausfahrtOffen()) +
-       "</b></p>";
+  h += "<p>Einfahrt: " + schrankenStatusHtml("schEin", parkhaus.einfahrtOffen()) +
+       " · Ausfahrt: " + schrankenStatusHtml("schAus", parkhaus.ausfahrtOffen()) + "</p>";
   h += "<form method='post' action='/admin/oeffnen?schranke=einfahrt' style='display:inline'>"
        "<button>Einfahrt manuell öffnen</button></form>";
   h += "<form method='post' action='/admin/oeffnen?schranke=ausfahrt' style='display:inline'>"
@@ -580,7 +586,7 @@ void seriellerStatus() {
     Serial.println("Parksystem Pico 2 (Schranken), Firmware " + String(FIRMWARE_VERSION));
     Serial.println("WLAN " + String(WLAN_SSID) + ", Kamera-Simulation unter http://192.168.42.1/");
     Serial.println("LittleFS: " + String(fsOk ? "ok" : "nicht verfügbar") + ", " + anzeigeText() +
-                   ", Uhrzeit: " + (uhr.gueltig ? zeitText(uhr.jetzt()) : String("nicht gesetzt")) +
+                   ", Uhrzeit: " + aktuelleUhrzeitText() +
                    ", Pico 1: " + (kasse.erreichbar() ? kasse.ip().toString() : String("nicht erreichbar")));
   }
   warVerbunden = verbunden;
