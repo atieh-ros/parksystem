@@ -251,7 +251,7 @@ void seiteBetrag() {
   h += "</table>";
 
   if (offen == 0) {
-    h += "<p class='msg ok'>Bezahlt, Ausfahrt bis " + zeitText(v->bezahltUm + tarif::KARENZ_SEKUNDEN, false, true) + "</p>";
+    h += "<p class='msg ok'>Bezahlt, Ausfahrt bis " + zeitText(tarif::ausfahrtBis(v->bezahltUm), false, true) + "</p>";
     h += "<p>Bezahlt um " + zeitText(v->bezahltUm, false, true) + "</p>";
     h += "<a class='knopf' href='/quittung?kz=" + urlEncode(kzText) + "'>Quittung anzeigen</a>";
     h += "<a class='knopf grau' href='/'>Fertig</a></div>";
@@ -316,7 +316,7 @@ void seiteBezahlt() {
   }
   String h = kopf("Kasse");
   h += "<h1>Kassenautomat</h1><div class='karte'>";
-  h += "<p class='msg ok'>Bezahlt, Ausfahrt bis " + zeitText(v->bezahltUm + tarif::KARENZ_SEKUNDEN, false, true) + "</p>";
+  h += "<p class='msg ok'>Bezahlt, Ausfahrt bis " + zeitText(tarif::ausfahrtBis(v->bezahltUm), false, true) + "</p>";
   h += "<p>Bezahlt um " + zeitText(v->bezahltUm, false, true) + "</p>";
   h += "<p>Quittung drucken?</p>";
   h += "<a class='knopf' href='/quittung?kz=" + urlEncode(ard(v->kz)) + "'>Ja</a>";
@@ -340,7 +340,7 @@ void seiteQuittung() {
   h += "<tr><td>Einfahrt</td><td>" + zeitText(v->einfahrt, true) + "</td></tr>";
   h += "<tr><td>Zahlungsmittel</td><td>" + html(ard(v->zahlart)) + "</td></tr>";
   h += "<tr><td>Betrag</td><td><b>" + geld(v->bezahltRappen) + "</b></td></tr>";
-  h += "<tr><td>Ausfahrt bis</td><td>" + zeitText(v->bezahltUm + tarif::KARENZ_SEKUNDEN, false, true) + "</td></tr>";
+  h += "<tr><td>Ausfahrt bis</td><td>" + zeitText(tarif::ausfahrtBis(v->bezahltUm), false, true) + "</td></tr>";
   h += "</table></div>";
   h += "<button onclick='window.print()'>Drucken</button><a class='knopf grau' href='/?msg=danke'>Fertig</a>";
   h += fuss();

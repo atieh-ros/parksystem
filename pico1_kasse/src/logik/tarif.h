@@ -29,6 +29,9 @@ inline bool inKarenz(uint32_t bezahltUm, uint32_t jetzt) {
   return (jetzt - bezahltUm) <= (uint32_t)KARENZ_SEKUNDEN;
 }
 
+// Letzter Zeitpunkt, an dem die Ausfahrt nach der Zahlung noch offen ist
+inline uint32_t ausfahrtBis(uint32_t bezahltUm) { return bezahltUm + KARENZ_SEKUNDEN; }
+
 // Noch zu bezahlender Betrag. 0 = bezahlt und Karenzzeit läuft noch.
 // Nach Ablauf der Karenzzeit wird die Differenz zur Gesamtgebühr verlangt.
 inline int32_t offenerBetrag(uint32_t einfahrt, uint32_t bezahltUm, int32_t bezahltRappen, uint32_t jetzt) {

@@ -44,6 +44,13 @@ void test_tarif_angebrochene_viertelstunden() {
   TEST_ASSERT_EQUAL_INT32(3, tarif::einheiten(40 * MIN));
 }
 
+void test_tarif_ausfahrt_bis_ist_15_minuten_nach_zahlung() {
+  uint32_t bezahlt = 1794200000UL;
+  TEST_ASSERT_EQUAL_UINT32(bezahlt + 15 * MIN, tarif::ausfahrtBis(bezahlt));
+  TEST_ASSERT_TRUE(tarif::inKarenz(bezahlt, tarif::ausfahrtBis(bezahlt)));
+  TEST_ASSERT_FALSE(tarif::inKarenz(bezahlt, tarif::ausfahrtBis(bezahlt) + 1));
+}
+
 void test_tarif_karenzzeit_grenze() {
   uint32_t bezahlt = 1794200000UL;
   TEST_ASSERT_TRUE(tarif::inKarenz(bezahlt, bezahlt + 15 * MIN));       // 15:00 gilt noch
@@ -239,6 +246,7 @@ int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_tarif_angebrochene_viertelstunden);
   RUN_TEST(test_tarif_karenzzeit_grenze);
+  RUN_TEST(test_tarif_ausfahrt_bis_ist_15_minuten_nach_zahlung);
   RUN_TEST(test_TC03_40_minuten_kosten_chf_4_50_und_status_bezahlt);
   RUN_TEST(test_TC10_25_minuten_kosten_chf_3_00_quittungsdaten);
   RUN_TEST(test_status_offen_vor_der_zahlung);
