@@ -504,7 +504,7 @@ void apiSetTime() {
     server.send(200, "text/plain", "bereits");
     return;
   }
-  bool ok = uhr.setzen(strtoul(server.arg("t").c_str(), nullptr, 10), atol(server.arg("tz").c_str()));
+  bool ok = uhr.setzen(server.arg("t"), server.arg("tz"));
   if (ok) Serial.println("Uhrzeit vom Browser übernommen: " + zeitText(uhr.jetzt()));
   server.send(200, "text/plain", ok ? "ok" : "ungueltig");
 }
@@ -522,7 +522,7 @@ void apiHello() {
   kasse.gemeldet(ip);
   // Nach einem Neustart von Pico 2 die Uhrzeit von Pico 1 zurückholen
   if (!uhr.gueltig && server.arg("ok") == "1") {
-    uhr.setzen(strtoul(server.arg("t").c_str(), nullptr, 10), atol(server.arg("tz").c_str()));
+    uhr.setzen(server.arg("t"), server.arg("tz"));
   }
   String a = "ok=" + String(uhr.gueltig ? "1" : "0") + "\nt=" + String(uhr.jetzt()) + "\ntz=" + String(uhr.tzMinuten) + "\n";
   server.send(200, "text/plain", a);

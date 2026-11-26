@@ -24,4 +24,9 @@ class PicoUhr : public Uhr {
     gueltig = true;
     return true;
   }
+
+  // Uhrzeit aus Text übernehmen, z.B. aus den Parametern t und tz einer Anfrage
+  bool setzen(const String& epochText, const String& tzText) {
+    return setzen(strtoul(epochText.c_str(), nullptr, 10), atol(tzText.c_str()));
+  }
 };

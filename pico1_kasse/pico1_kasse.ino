@@ -364,7 +364,7 @@ bool apiErlaubt() {
   }
   // Pico 2 schickt seine Uhrzeit mit. Pico 2 ist die Referenzuhr.
   if (server.arg("t").length() > 0) {
-    uhr.setzen(strtoul(server.arg("t").c_str(), nullptr, 10), atol(server.arg("tz").c_str()));
+    uhr.setzen(server.arg("t"), server.arg("tz"));
   }
   return true;
 }
@@ -424,7 +424,7 @@ void apiSetTime() {
     server.send(200, "text/plain", "bereits");
     return;
   }
-  bool ok = uhr.setzen(strtoul(server.arg("t").c_str(), nullptr, 10), atol(server.arg("tz").c_str()));
+  bool ok = uhr.setzen(server.arg("t"), server.arg("tz"));
   server.send(200, "text/plain", ok ? "ok" : "ungueltig");
 }
 
@@ -451,7 +451,7 @@ void hello() {
   if (code == 200) {
     String antwort = http.getString();
     if (wert(antwort, "ok") == "1") {
-      uhr.setzen(strtoul(wert(antwort, "t").c_str(), nullptr, 10), atol(wert(antwort, "tz").c_str()));
+      uhr.setzen(wert(antwort, "t"), wert(antwort, "tz"));
     }
     pico2Online = true;
   } else {
