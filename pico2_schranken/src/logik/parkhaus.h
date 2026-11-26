@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include "schnittstellen.h"
+#include "gesteuerte_schranke.h"
 
 extern const char* const MSG_UNLESBAR;
 extern const char* const MSG_NICHT_BEZAHLT;
@@ -22,7 +23,7 @@ struct Ergebnis {
 
 class Parkhaus {
  public:
-  static constexpr uint32_t OFFEN_DAUER_MS = 5000;    // Schranke schliesst nach der Durchfahrt automatisch
+  static constexpr uint32_t OFFEN_DAUER_MS = GesteuerteSchranke::OFFEN_DAUER_MS;
   static constexpr uint32_t SYNC_INTERVALL_MS = 2000;  // Einfahrten an Pico 1 nachliefern
 
   Parkhaus(Schranke& einfahrt, Schranke& ausfahrt, Kasse& kasse, Uhr& uhr, Speicher& speicher, Logbuch& logbuch,
@@ -49,18 +50,16 @@ class Parkhaus {
 
   int kapazitaet() const { return kapazitaet_; }
   int freiePlaetze() const;
-  bool einfahrtOffen() const { return einfahrtOffen_; }
-  bool ausfahrtOffen() const { return ausfahrtOffen_; }
+  bool einfahrtOffen() const { return einfahrt_.istOffen(); }
+  bool ausfahrtOffen() const { return ausfahrt_.istOffen(); }
   const std::vector<Parkvorgang>& offene() const { return offene_; }
 
  private:
   int finde(const std::string& kz) const;
-  void oeffneEinfahrt();
-  bool oeffneAusfahrt();
   void synchronisieren();
 
-  Schranke& schrankeEin_;
-  Schranke& schrankeAus_;
+  GesteuerteSchranke einfahrt_;
+  GesteuerteSchranke ausfahrt_;
   Kasse& kasse_;
   Uhr& uhr_;
   Speicher& speicher_;
@@ -68,10 +67,6 @@ class Parkhaus {
   int kapazitaet_;
 
   std::vector<Parkvorgang> offene_;
-  bool einfahrtOffen_ = false;
-  bool ausfahrtOffen_ = false;
-  uint32_t einfahrtSeit_ = 0;
-  uint32_t ausfahrtSeit_ = 0;
   uint32_t letzterSync_ = 0;
   bool syncSofort_ = false;
 };

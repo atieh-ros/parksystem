@@ -10,8 +10,8 @@ const char* const MSG_HILFE = "Hilfe wurde gerufen. Bitte warten.";
 
 Parkhaus::Parkhaus(Schranke& einfahrt, Schranke& ausfahrt, Kasse& kasse, Uhr& uhr, Speicher& speicher,
                    Logbuch& logbuch, int kapazitaet)
-    : schrankeEin_(einfahrt),
-      schrankeAus_(ausfahrt),
+    : einfahrt_(einfahrt, uhr),
+      ausfahrt_(ausfahrt, uhr),
       kasse_(kasse),
       uhr_(uhr),
       speicher_(speicher),
@@ -35,20 +35,6 @@ int Parkhaus::finde(const std::string& kz) const {
   return -1;
 }
 
-void Parkhaus::oeffneEinfahrt() {
-  schrankeEin_.oeffnen();
-  einfahrtOffen_ = true;
-  einfahrtSeit_ = uhr_.millisekunden();
-}
-
-// false = Pico 1 hat den Öffnungsbefehl nicht bestätigt, die Schranke ist zu (F-003)
-bool Parkhaus::oeffneAusfahrt() {
-  if (!schrankeAus_.oeffnen()) return false;
-  ausfahrtOffen_ = true;
-  ausfahrtSeit_ = uhr_.millisekunden();
-  return true;
-}
-
 Ergebnis Parkhaus::einfahrt(const std::string& kennzeichenRoh) {
   std::string kz = normalisiereKennzeichen(kennzeichenRoh);
   if (!kennzeichenGueltig(kz)) return {false, MSG_UNLESBAR, true};
@@ -59,7 +45,7 @@ Ergebnis Parkhaus::einfahrt(const std::string& kennzeichenRoh) {
 
   offene_.push_back({kz, jetzt, false});
   speicher_.offeneSpeichern(offene_);  // erst speichern, dann öffnen (US 1)
-  oeffneEinfahrt();
+  einfahrt_.oeffnen();
   syncSofort_ = true;  // sofort an Pico 1 melden
   return {true, "Willkommen " + kz + ". Schranke offen.", false};
 }
@@ -75,7 +61,7 @@ Ergebnis Parkhaus::ausfahrt(const std::string& kennzeichenRoh) {
   if (auskunft.status != Bezahlstatus::Bezahlt) return {false, MSG_NICHT_BEZAHLT, true};
 
   // Zuerst öffnen, erst danach archivieren: geht der Befehl verloren, bleibt der Parkvorgang offen
-  if (!oeffneAusfahrt()) return {false, MSG_SYSTEM_AUS, true};
+  if (!ausfahrt_.oeffnen()) return {false, MSG_SYSTEM_AUS, true};
 
   Parkvorgang p = offene_[i];
   offene_.erase(offene_.begin() + i);
@@ -86,13 +72,13 @@ Ergebnis Parkhaus::ausfahrt(const std::string& kennzeichenRoh) {
 }
 
 bool Parkhaus::einfahrtManuellOeffnen(const std::string& benutzer) {
-  oeffneEinfahrt();  // auch bei «Besetzt», z.B. für Rettungsfahrzeuge (TC-09)
+  einfahrt_.oeffnen();  // auch bei «Besetzt», z.B. für Rettungsfahrzeuge (TC-09)
   logbuch_.eintragen(benutzer, "manuelle Öffnung Einfahrt");
   return true;
 }
 
 bool Parkhaus::ausfahrtManuellOeffnen(const std::string& benutzer) {
-  if (oeffneAusfahrt()) {
+  if (ausfahrt_.oeffnen()) {
     logbuch_.eintragen(benutzer, "manuelle Öffnung Ausfahrt");
     return true;
   }
@@ -116,15 +102,8 @@ bool Parkhaus::zuruecksetzen(const std::string& benutzer) {
 void Parkhaus::sofortSynchronisieren() { syncSofort_ = true; }
 
 void Parkhaus::aktualisieren() {
-  uint32_t ms = uhr_.millisekunden();
-  if (einfahrtOffen_ && ms - einfahrtSeit_ >= OFFEN_DAUER_MS) {
-    schrankeEin_.schliessen();
-    einfahrtOffen_ = false;
-  }
-  if (ausfahrtOffen_ && ms - ausfahrtSeit_ >= OFFEN_DAUER_MS) {
-    schrankeAus_.schliessen();
-    ausfahrtOffen_ = false;
-  }
+  einfahrt_.schliessenWennZeitAbgelaufen();
+  ausfahrt_.schliessenWennZeitAbgelaufen();
   synchronisieren();
 }
 
