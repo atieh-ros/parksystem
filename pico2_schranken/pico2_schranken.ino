@@ -48,8 +48,13 @@ const bool AUSFAHRT_SERVO_AN_PICO1 = true;
 // Schranke zu = 90° (Mitte), offen = 0°. Dreht sie falsch herum, WINKEL_OFFEN auf 180 setzen.
 const int WINKEL_ZU = 90;
 const int WINKEL_OFFEN = 0;
+// Feste Adresse des Access Points. Je nach Version des Pico-Cores wäre der Standard 192.168.4.1 oder 192.168.42.1.
+const IPAddress AP_IP(192, 168, 42, 1);
+const IPAddress AP_SUBNETZ(255, 255, 255, 0);
+const char* KAMERA_URL = "http://192.168.42.1/";
 const uint32_t MELDUNG_DAUER_MS = 15000;  // so lange bleibt eine Meldung auf dem Display
 const int MAX_SITZUNGEN = 4;
+const unsigned int MIN_TOKEN_LAENGE = 16;  // kürzere Cookies können nicht von uns stammen
 
 // ---------- Objekte (Dependency Injection) ----------
 // Die Logik (Parkhaus) bekommt hier die echten Implementierungen. In den Tests bekommt sie Test Doubles.
@@ -216,7 +221,7 @@ bool eingeloggt() {
   int ende = token.indexOf(';');
   if (ende >= 0) token = token.substring(0, ende);
   token.trim();
-  if (token.length() < 16) return false;
+  if (token.length() < MIN_TOKEN_LAENGE) return false;
   for (int i = 0; i < MAX_SITZUNGEN; i++) {
     if (sitzungen[i] == token) return true;
   }
@@ -593,13 +598,12 @@ void setup() {
   parkhaus.starten();
   Serial.printf("%d offene Parkvorgänge geladen\n", (int)parkhaus.offene().size());
 
-  // IP fest setzen: je nach Version des Pico-Cores ist der Standard 192.168.4.1 oder 192.168.42.1
   WiFi.mode(WIFI_AP);
-  WiFi.softAPConfig(IPAddress(192, 168, 42, 1), IPAddress(192, 168, 42, 1), IPAddress(255, 255, 255, 0));
+  WiFi.softAPConfig(AP_IP, AP_IP, AP_SUBNETZ);
   WiFi.beginAP(WLAN_SSID, WLAN_PASSWORT);
   Serial.print("Access Point ");
   Serial.print(WLAN_SSID);
-  Serial.println(" bereit, Kamera-Simulation unter http://192.168.42.1/");
+  Serial.println(" bereit, Kamera-Simulation unter " + String(KAMERA_URL));
 
   server.collectHeaders("Cookie");
 
@@ -626,7 +630,7 @@ void seriellerStatus() {
   bool verbunden = (bool)Serial;
   if (verbunden && !warVerbunden) {
     Serial.println("Parksystem Pico 2 (Schranken), Firmware " + String(FIRMWARE_VERSION));
-    Serial.println("WLAN " + String(WLAN_SSID) + ", Kamera-Simulation unter http://192.168.42.1/");
+    Serial.println("WLAN " + String(WLAN_SSID) + ", Kamera-Simulation unter " + String(KAMERA_URL));
     Serial.println("LittleFS: " + String(fsOk ? "ok" : "nicht verfügbar") + ", " + anzeigeText() +
                    ", Uhrzeit: " + aktuelleUhrzeitText() +
                    ", Pico 1: " + (kasse.erreichbar() ? kasse.ip().toString() : String("nicht erreichbar")));

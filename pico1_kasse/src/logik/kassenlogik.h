@@ -20,6 +20,9 @@ class Kassenlogik {
  public:
   static const int MAX_VORGAENGE = 30;
   static constexpr uint32_t OFFEN_DAUER_MS = 5000;
+  // Zahlart wird mit Tabulatoren im Flash gespeichert, deshalb kurz und ohne Tabulator
+  static constexpr size_t MAX_ZAHLART_LAENGE = 30;
+  static constexpr const char* STANDARD_ZAHLART = "Karte (simuliert)";
 
   Kassenlogik(Uhr& uhr, VorgangSpeicher& speicher, Schranke& ausfahrt);
 

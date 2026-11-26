@@ -76,7 +76,8 @@ Zahlung Kassenlogik::bezahlen(const std::string& kennzeichenRoh, int32_t angezei
   if (angezeigterBetrag != offen) return Zahlung::BetragGeaendert;
 
   std::string art = zahlart;
-  if (art.empty() || art.length() > 30 || art.find('\t') != std::string::npos) art = "Karte (simuliert)";
+  bool zahlartUngueltig = art.empty() || art.length() > MAX_ZAHLART_LAENGE || art.find('\t') != std::string::npos;
+  if (zahlartUngueltig) art = STANDARD_ZAHLART;
   v.bezahltRappen += offen;
   v.bezahltUm = jetzt;
   v.zahlart = art;
