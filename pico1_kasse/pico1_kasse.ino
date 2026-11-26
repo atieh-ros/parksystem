@@ -115,28 +115,37 @@ String urlEncode(const String& s) {
   return r;
 }
 
-String zeitText(uint32_t epoch, bool mitDatum, bool mitSekunden = false) {
-  if (epoch == 0) return "-";
+// Unix-Zeit in die lokale Uhrzeit des Browsers umrechnen
+struct tm lokaleZeit(uint32_t epoch) {
   time_t t = (time_t)epoch + (time_t)uhr.tzMinuten * 60;
   struct tm z;
   gmtime_r(&t, &z);
+  return z;
+}
+
+// z.B. 14.11.2026 21:55:03
+String datumUhrzeitText(uint32_t epoch) {
+  if (epoch == 0) return "-";
+  struct tm z = lokaleZeit(epoch);
   char buf[32];
-  if (mitDatum) {
-    snprintf(buf, sizeof(buf), "%02d.%02d.%04d %02d:%02d:%02d", z.tm_mday, z.tm_mon + 1, z.tm_year + 1900,
-             z.tm_hour, z.tm_min, z.tm_sec);
-  } else if (mitSekunden) {
-    snprintf(buf, sizeof(buf), "%02d:%02d:%02d", z.tm_hour, z.tm_min, z.tm_sec);
-  } else {
-    snprintf(buf, sizeof(buf), "%02d:%02d", z.tm_hour, z.tm_min);
-  }
+  snprintf(buf, sizeof(buf), "%02d.%02d.%04d %02d:%02d:%02d", z.tm_mday, z.tm_mon + 1, z.tm_year + 1900,
+           z.tm_hour, z.tm_min, z.tm_sec);
   return String(buf);
 }
 
+// z.B. 21:55:03
+String uhrzeitText(uint32_t epoch) {
+  if (epoch == 0) return "-";
+  struct tm z = lokaleZeit(epoch);
+  char buf[16];
+  snprintf(buf, sizeof(buf), "%02d:%02d:%02d", z.tm_hour, z.tm_min, z.tm_sec);
+  return String(buf);
+}
+
+// z.B. 14.11.2026
 String datumText(uint32_t epoch) {
   if (epoch == 0) return "-";
-  time_t t = (time_t)epoch + (time_t)uhr.tzMinuten * 60;
-  struct tm z;
-  gmtime_r(&t, &z);
+  struct tm z = lokaleZeit(epoch);
   char buf[16];
   snprintf(buf, sizeof(buf), "%02d.%02d.%04d", z.tm_mday, z.tm_mon + 1, z.tm_year + 1900);
   return String(buf);
@@ -172,7 +181,7 @@ String fuss() {
   String h = "<footer>Pico 1 – Kasse · Firmware ";
   h += FIRMWARE_VERSION;
   h += " · Uhrzeit ";
-  h += uhr.gueltig ? zeitText(uhr.jetzt(), true) : String("nicht gesetzt");
+  h += uhr.gueltig ? datumUhrzeitText(uhr.jetzt()) : String("nicht gesetzt");
   h += " · Pico 2: ";
   h += pico2Online ? "verbunden" : "nicht erreichbar";
   h += "</footer>";
@@ -246,13 +255,13 @@ void seiteBetrag() {
   String h = kopf("Kasse");
   h += "<h1>Kassenautomat</h1><div class='karte'><table>";
   h += "<tr><td>Kennzeichen</td><td><b>" + html(kzText) + "</b></td></tr>";
-  h += "<tr><td>Einfahrt</td><td>" + zeitText(v->einfahrt, true) + "</td></tr>";
+  h += "<tr><td>Einfahrt</td><td>" + datumUhrzeitText(v->einfahrt) + "</td></tr>";
   h += "<tr><td>Parkdauer</td><td>" + dauerText(jetzt >= v->einfahrt ? jetzt - v->einfahrt : 0) + "</td></tr>";
   h += "</table>";
 
   if (offen == 0) {
-    h += "<p class='msg ok'>Bezahlt, Ausfahrt bis " + zeitText(tarif::ausfahrtBis(v->bezahltUm), false, true) + "</p>";
-    h += "<p>Bezahlt um " + zeitText(v->bezahltUm, false, true) + "</p>";
+    h += "<p class='msg ok'>Bezahlt, Ausfahrt bis " + uhrzeitText(tarif::ausfahrtBis(v->bezahltUm)) + "</p>";
+    h += "<p>Bezahlt um " + uhrzeitText(v->bezahltUm) + "</p>";
     h += "<a class='knopf' href='/quittung?kz=" + urlEncode(kzText) + "'>Quittung anzeigen</a>";
     h += "<a class='knopf grau' href='/'>Fertig</a></div>";
     h += fuss();
@@ -298,7 +307,7 @@ void aktionBezahlen() {
     case Zahlung::Ok: {
       const Vorgang* v = kasse.finde(kz);
       Serial.printf("Zahlung: %s %s um %s\n", v->kz.c_str(), geld(v->bezahltRappen).c_str(),
-                    zeitText(v->bezahltUm, true).c_str());
+                    datumUhrzeitText(v->bezahltUm).c_str());
       weiterleiten("/bezahlt?kz=" + kzUrl);
       return;
     }
@@ -316,8 +325,8 @@ void seiteBezahlt() {
   }
   String h = kopf("Kasse");
   h += "<h1>Kassenautomat</h1><div class='karte'>";
-  h += "<p class='msg ok'>Bezahlt, Ausfahrt bis " + zeitText(tarif::ausfahrtBis(v->bezahltUm), false, true) + "</p>";
-  h += "<p>Bezahlt um " + zeitText(v->bezahltUm, false, true) + "</p>";
+  h += "<p class='msg ok'>Bezahlt, Ausfahrt bis " + uhrzeitText(tarif::ausfahrtBis(v->bezahltUm)) + "</p>";
+  h += "<p>Bezahlt um " + uhrzeitText(v->bezahltUm) + "</p>";
   h += "<p>Quittung drucken?</p>";
   h += "<a class='knopf' href='/quittung?kz=" + urlEncode(ard(v->kz)) + "'>Ja</a>";
   h += "<a class='knopf grau' href='/?msg=danke'>Nein</a></div>";
@@ -336,11 +345,11 @@ void seiteQuittung() {
   h += "<tr><td colspan='2'><b>Parkhaus M450</b></td></tr>";
   h += "<tr><td>Kennzeichen</td><td>" + html(ard(v->kz)) + "</td></tr>";
   h += "<tr><td>Datum</td><td>" + datumText(v->bezahltUm) + "</td></tr>";
-  h += "<tr><td>Uhrzeit Zahlung</td><td>" + zeitText(v->bezahltUm, false, true) + "</td></tr>";
-  h += "<tr><td>Einfahrt</td><td>" + zeitText(v->einfahrt, true) + "</td></tr>";
+  h += "<tr><td>Uhrzeit Zahlung</td><td>" + uhrzeitText(v->bezahltUm) + "</td></tr>";
+  h += "<tr><td>Einfahrt</td><td>" + datumUhrzeitText(v->einfahrt) + "</td></tr>";
   h += "<tr><td>Zahlungsmittel</td><td>" + html(ard(v->zahlart)) + "</td></tr>";
   h += "<tr><td>Betrag</td><td><b>" + geld(v->bezahltRappen) + "</b></td></tr>";
-  h += "<tr><td>Ausfahrt bis</td><td>" + zeitText(tarif::ausfahrtBis(v->bezahltUm), false, true) + "</td></tr>";
+  h += "<tr><td>Ausfahrt bis</td><td>" + uhrzeitText(tarif::ausfahrtBis(v->bezahltUm)) + "</td></tr>";
   h += "</table></div>";
   h += "<button onclick='window.print()'>Drucken</button><a class='knopf grau' href='/?msg=danke'>Fertig</a>";
   h += fuss();
