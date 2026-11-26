@@ -393,12 +393,9 @@ void aktionLogout() {
   weiterleiten("/admin/login");
 }
 
-void seiteAdmin() {
-  if (loginNoetig()) return;
-  String h = kopf("Admin-Panel");
-  h += "<h1>Admin-Panel</h1>";
-  h += navigation();
-
+// Rückmeldung nach einer Aktion im Admin-Panel (Parameter msg)
+String adminMeldung() {
+  String h;
   String msg = server.arg("msg");
   if (msg == "einfahrt") h += "<p class='msg'>Einfahrtsschranke manuell geöffnet.</p>";
   else if (msg == "ausfahrt") h += "<p class='msg'>Ausfahrtsschranke manuell geöffnet.</p>";
@@ -408,14 +405,24 @@ void seiteAdmin() {
   else if (msg == "reset") h += "<p class='msg'>System zurückgesetzt.</p>";
   else if (msg == "reset-teilweise")
     h += "<p class='msg fehler'>System zurückgesetzt, aber die Kasse (Pico 1) war nicht erreichbar.</p>";
+  return h;
+}
 
+// Freie Plätze, angemeldeter Benutzer, Uhrzeit und Verbindung zu Pico 1
+String adminStatus() {
+  String h;
   h += "<section class='karte'><h2>Status</h2><div id='anzeige' class='" + anzeigeKlasse(false) + "'>" + anzeigeText() + "</div>";
   h += "<p>Angemeldet als <b>" + String(ADMIN_BENUTZER) + "</b> · <a href='/admin/logout'>Abmelden</a></p>";
   h += "<p>Uhrzeit: " + aktuelleUhrzeitText() + "<br>Kasse (Pico 1): ";
   if (kasse.erreichbar()) h += "verbunden, " + kasse.ip().toString();
   else h += "nicht erreichbar";
   h += "</p></section>";
+  return h;
+}
 
+// Knöpfe für die manuelle Öffnung (US 5)
+String adminSchranken() {
+  String h;
   h += "<section class='karte'><h2>Schranken manuell steuern</h2>";
   h += "<p>Einfahrt: " + schrankenStatusHtml("schEin", parkhaus.einfahrtOffen()) +
        " · Ausfahrt: " + schrankenStatusHtml("schAus", parkhaus.ausfahrtOffen()) + "</p>";
@@ -423,7 +430,12 @@ void seiteAdmin() {
        "<button>Einfahrt manuell öffnen</button></form>";
   h += "<form method='post' action='/admin/oeffnen?schranke=ausfahrt' style='display:inline'>"
        "<button>Ausfahrt manuell öffnen</button></form></section>";
+  return h;
+}
 
+// Tabelle der Fahrzeuge, die im Parkhaus sind
+String adminOffeneParkvorgaenge() {
+  String h;
   const std::vector<Parkvorgang>& offene = parkhaus.offene();
   h += "<section class='karte'><h2>Offene Parkvorgänge (" + String((int)offene.size()) + ")</h2><table>"
        "<tr><th>Kennzeichen</th><th>Einfahrt</th><th>An Kasse übermittelt</th></tr>";
@@ -433,7 +445,12 @@ void seiteAdmin() {
     h += "</td></tr>";
   }
   h += "</table></section>";
+  return h;
+}
 
+// Tabelle der abgeschlossenen Parkvorgänge, neueste zuerst
+String adminArchiv() {
+  String h;
   const std::vector<ArchivEintrag>& archiv = speicher.archiv();
   h += "<section class='karte'><h2>Archiv</h2><table>"
        "<tr><th>Kennzeichen</th><th>Einfahrt</th><th>Zahlung</th><th>Ausfahrt</th><th>Betrag</th></tr>";
@@ -443,7 +460,12 @@ void seiteAdmin() {
          "</td><td>" + zeitText(a.ausfahrt) + "</td><td>" + geld(a.rappen) + "</td></tr>";
   }
   h += "</table></section>";
+  return h;
+}
 
+// Tabelle des Logbuchs, neueste Einträge zuerst
+String adminLogbuch() {
+  String h;
   const std::vector<LogEintrag>& log = logbuch.eintraege();
   h += "<section class='karte'><h2>Logbuch</h2><table><tr><th>Uhrzeit</th><th>Benutzer</th><th>Ereignis</th></tr>";
   for (int i = (int)log.size() - 1; i >= 0; i--) {
@@ -451,12 +473,32 @@ void seiteAdmin() {
          "</td></tr>";
   }
   h += "</table></section>";
+  return h;
+}
 
+// Knopf «System zurücksetzen» für die Tests
+String adminReset() {
+  String h;
   h += "<section class='karte'><h2>System zurücksetzen</h2>"
        "<p>Löscht alle offenen Parkvorgänge und das Archiv, setzt die Anzeige auf " + String(KAPAZITAET) +
        " freie Plätze und archiviert das Logbuch.</p>"
        "<form method='post' action='/admin/reset' onsubmit=\"return confirm('System wirklich zurücksetzen?')\">"
        "<button class='rot'>System zurücksetzen</button></form></section>";
+  return h;
+}
+
+void seiteAdmin() {
+  if (loginNoetig()) return;
+  String h = kopf("Admin-Panel");
+  h += "<h1>Admin-Panel</h1>";
+  h += navigation();
+  h += adminMeldung();
+  h += adminStatus();
+  h += adminSchranken();
+  h += adminOffeneParkvorgaenge();
+  h += adminArchiv();
+  h += adminLogbuch();
+  h += adminReset();
   h += STATUS_SKRIPT;
   h += fuss();
   sendeSeite(h);
