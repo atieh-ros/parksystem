@@ -35,7 +35,7 @@
 const char* WLAN_SSID = "Parksystem-TEST";
 const char* WLAN_PASSWORT = "parken2026";
 const char* API_KEY = "m450-parksystem";
-const char* FIRMWARE_VERSION = "1.2.0";
+const char* FIRMWARE_VERSION = "1.2.1";
 const int KAPAZITAET = 5;
 const char* ADMIN_BENUTZER = "betreiber1";
 const char* ADMIN_PASSWORT = "Park2026!";

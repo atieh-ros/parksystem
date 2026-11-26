@@ -45,7 +45,7 @@ const char* PICO2_ADRESSE = "192.168.42.1";  // Standard-IP des Access Points vo
 const IPAddress KASSE_IP(192, 168, 42, 2);
 const IPAddress GATEWAY_IP(192, 168, 42, 1);
 const IPAddress SUBNETZ(255, 255, 255, 0);
-const char* FIRMWARE_VERSION = "1.2.0";
+const char* FIRMWARE_VERSION = "1.2.1";
 const uint32_t HELLO_INTERVALL_MS = 5000;
 const uint32_t WLAN_NEUVERSUCH_MS = 10000;
 const uint16_t HTTP_TIMEOUT_MS = 1500;

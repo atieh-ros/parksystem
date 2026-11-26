@@ -2,7 +2,7 @@
 
 Intelligentes Parksystem mit (simulierter) Kennzeichenerkennung auf zwei Raspberry Pi Pico W, programmiert mit Arduino.
 
-> **Branch `refactoring` (Auftrag A04-05):** Code-Review und Refactoring auf Basis von `testdoubles`. Die Findings stehen in [REVIEW.md](REVIEW.md). Das Verhalten der Applikation ist unverändert.
+> **Branch `refactoring` (Auftrag A04-05):** Code-Review und Refactoring auf Basis von `testdoubles`. Die Findings stehen in [REVIEW.md](REVIEW.md). Das Verhalten der Applikation ist unverändert (Firmware 1.2.1).
 >
 > **Branch `testdoubles` (Auftrag A02-01):** Die Logik ist von der Hardware getrennt und wird mit Test Doubles automatisch auf dem PC getestet, ohne Pico, Servo und WLAN. Die Firmware (Version 1.2.0) läuft weiterhin auf beiden Picos. Grundlage sind die Umsetzung aus A01-03 (Firmware 1.1.0 auf `main`) und das [Testkonzept](docs/Testkonzept_Parksystem_v1.1.pdf).
 
