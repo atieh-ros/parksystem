@@ -2,6 +2,8 @@
 
 Intelligentes Parksystem mit (simulierter) Kennzeichenerkennung auf zwei Raspberry Pi Pico W, programmiert mit Arduino.
 
+> **Branch `refactoring` (Auftrag A04-05):** Code-Review und Refactoring auf Basis von `testdoubles`. Die Findings stehen in [REVIEW.md](REVIEW.md). Das Verhalten der Applikation ist unverändert.
+>
 > **Branch `testdoubles` (Auftrag A02-01):** Die Logik ist von der Hardware getrennt und wird mit Test Doubles automatisch auf dem PC getestet, ohne Pico, Servo und WLAN. Die Firmware (Version 1.2.0) läuft weiterhin auf beiden Picos. Grundlage sind die Umsetzung aus A01-03 (Firmware 1.1.0 auf `main`) und das [Testkonzept](docs/Testkonzept_Parksystem_v1.1.pdf).
 
 ## Gruppenmitglieder
@@ -27,7 +29,7 @@ pio test -e native
 
 In VS Code geht es auch über die PlatformIO-Leiste: *Project Tasks → native → Advanced → Test*.
 
-Ergebnis bei uns: **Pico 2: 25 Tests, Pico 1: 21 Tests, alle bestanden.**
+Ergebnis bei uns: **Pico 2: 25 Tests, Pico 1: 22 Tests, alle bestanden.**
 
 Die Firmware für den Pico wird wie bisher gebaut (`pio run -e pico -t upload` oder Arduino IDE). Die Tests werden dabei nicht mitkompiliert.
 
@@ -295,6 +297,7 @@ Kann eine Einfahrt nicht sofort an Pico 1 gemeldet werden (z.B. WLAN-Unterbruch)
 ```
 parksystem/
 ├── README.md
+├── REVIEW.md                    Findings des Code-Reviews (A04-05)
 ├── pico1_kasse/
 │   ├── pico1_kasse.ino          Weboberfläche Kasse, WLAN, Verdrahtung der Objekte
 │   ├── platformio.ini           env:pico (Firmware) und env:native (Tests)
@@ -302,11 +305,11 @@ parksystem/
 │   ├── src/adapter/             ServoSchranke, PicoUhr, FlashSpeicher
 │   └── test/
 │       ├── doubles/             FakeUhr, FakeSpeicher, SchrankeMock, SchrankeDummy
-│       └── test_kasse/          21 Tests
+│       └── test_kasse/          22 Tests
 ├── pico2_schranken/
 │   ├── pico2_schranken.ino      Kamera-Simulation, Anzeige, Admin-Panel, Verdrahtung der Objekte
 │   ├── platformio.ini           env:pico (Firmware) und env:native (Tests)
-│   ├── src/logik/               Parkhaus, kennzeichen.h, Schnittstellen
+│   ├── src/logik/               Parkhaus, GesteuerteSchranke, kennzeichen.h, Schnittstellen
 │   ├── src/adapter/             ServoSchranke, HttpKasse, KassenSchranke, PicoUhr, FlashSpeicher, FlashLogbuch
 │   └── test/
 │       ├── doubles/             SchrankeMock, KasseStub, KasseMock, KasseDummy, FakeUhr, FakeSpeicher, LogbuchMock
