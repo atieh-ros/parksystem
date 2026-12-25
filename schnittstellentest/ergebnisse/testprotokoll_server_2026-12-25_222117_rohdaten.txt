@@ -1,0 +1,753 @@
+Rohdaten Testlauf 25.12.2026 22:21, Kasse http://192.168.42.2, Commit d5721fe
+
+===== S01: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233664&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1798233064}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+
+===== S02: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233664&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1798233064}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233664&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+
+===== S03: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233665&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1798233065}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233665&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+> POST http://192.168.42.2/bezahlen kz=ZH 123456 betrag=150
+< 303 Location: /bezahlt?kz=ZH%20123456
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233665&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1798233665,"rappen":150}
+
+===== S04: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233665&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1798233065}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+> POST http://192.168.42.2/api/ausfahrt?key=m450-parksystem&t=1798233665&tz=60
+> Body: {'kennzeichen': 'ZH 123456'}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233665&tz=60&kz=ZH+123456
+> Body: 
+< 404 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"kennzeichen_unbekannt","meldung":"Kein Parkvorgang für dieses Kennzeichen","kennzeichen":"ZH 123456"}
+
+===== S05: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233665&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1798233065}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233665&tz=60
+> Body: {'kennzeichen': 'GR 1', 'einfahrt': 1798233065}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"GR 1"}
+> POST http://192.168.42.2/api/reset?key=m450-parksystem&t=1798233665&tz=60
+> Body: {}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233665&tz=60&kz=ZH+123456
+> Body: 
+< 404 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"kennzeichen_unbekannt","meldung":"Kein Parkvorgang für dieses Kennzeichen","kennzeichen":"ZH 123456"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233665&tz=60&kz=GR+1
+> Body: 
+< 404 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"kennzeichen_unbekannt","meldung":"Kein Parkvorgang für dieses Kennzeichen","kennzeichen":"GR 1"}
+
+===== S06: bestanden =====
+> POST http://192.168.42.2/api/schranke?key=m450-parksystem&t=1798233665&tz=60
+> Body: {}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"offen":true}
+
+===== S07: bestanden =====
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233665&tz=60&kz=ZH+999999
+> Body: 
+< 404 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"kennzeichen_unbekannt","meldung":"Kein Parkvorgang für dieses Kennzeichen","kennzeichen":"ZH 999999"}
+
+===== S08: bestanden =====
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233665&tz=60
+> Body: 
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kz","meldung":"Parameter kz fehlt oder ist leer"}
+
+===== S09: bestanden =====
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233666&tz=60&kz=
+> Body: 
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kz","meldung":"Parameter kz fehlt oder ist leer"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233666&tz=60&kz=+++
+> Body: 
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kz","meldung":"Parameter kz fehlt oder ist leer"}
+
+===== S10: bestanden =====
+> GET http://192.168.42.2/api/status?key=falsch&t=1798233666&tz=60&kz=ZH+123456
+> Body: 
+< 403 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"key","meldung":"API-Key fehlt oder ist falsch"}
+> GET http://192.168.42.2/api/status?t=1798233666&tz=60&kz=ZH+123456
+> Body: 
+< 403 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"key","meldung":"API-Key fehlt oder ist falsch"}
+> POST http://192.168.42.2/api/einfahrt?key=falsch&t=1798233666&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1798233066}
+< 403 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"key","meldung":"API-Key fehlt oder ist falsch"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233666&tz=60&kz=ZH+123456
+> Body: 
+< 404 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"kennzeichen_unbekannt","meldung":"Kein Parkvorgang für dieses Kennzeichen","kennzeichen":"ZH 123456"}
+
+===== S11: bestanden =====
+> POST http://192.168.42.2/api/status?key=m450-parksystem&t=1798233666&tz=60&kz=ZH+123456
+> Body: {}
+< 405 Content-Type: application/json; charset=utf-8 Allow: GET
+< {"fehler":"methode","meldung":"Erlaubt ist nur GET"}
+> GET http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233666&tz=60&kz=ZH+123456
+> Body: 
+< 405 Content-Type: application/json; charset=utf-8 Allow: POST
+< {"fehler":"methode","meldung":"Erlaubt ist nur POST"}
+> DELETE http://192.168.42.2/api/reset?key=m450-parksystem&t=1798233666&tz=60&kz=ZH+123456
+> Body: 
+< 405 Content-Type: application/json; charset=utf-8 Allow: POST
+< {"fehler":"methode","meldung":"Erlaubt ist nur POST"}
+
+===== S12: bestanden =====
+> GET http://192.168.42.2/api/bezahlt?key=m450-parksystem&t=1798233666&tz=60&kz=ZH+123456
+> Body: 
+< 404 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"nicht_gefunden","meldung":"Unbekannter Endpunkt"}
+
+===== S13: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233666&tz=60
+> Body: {"kennzeichen":"ZH 123456",
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"json","meldung":"Request-Body ist kein gültiges JSON-Objekt"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233666&tz=60
+> Body: 
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"json","meldung":"Request-Body fehlt (Content-Type application/json)"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233666&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': '1794200000'}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"json","meldung":"Request-Body fehlt (Content-Type application/json)"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233666&tz=60&kz=ZH+123456
+> Body: 
+< 404 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"kennzeichen_unbekannt","meldung":"Kein Parkvorgang für dieses Kennzeichen","kennzeichen":"ZH 123456"}
+
+===== S14: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233666&tz=60
+> Body: {'einfahrt': 1798233666}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kennzeichen","meldung":"Feld kennzeichen fehlt oder ist kein Text"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233666&tz=60
+> Body: {'kennzeichen': 'ZH 123456'}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"einfahrt","meldung":"Feld einfahrt fehlt oder ist keine ganze Zahl"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233666&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': '1798233666'}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"einfahrt","meldung":"Feld einfahrt fehlt oder ist keine ganze Zahl"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233666&tz=60
+> Body: {'kennzeichen': 123456, 'einfahrt': 1798233666}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kennzeichen","meldung":"Feld kennzeichen fehlt oder ist kein Text"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233666&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1798233666.5}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"json","meldung":"Request-Body ist kein gültiges JSON-Objekt"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233666&tz=60&kz=ZH+123456
+> Body: 
+< 404 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"kennzeichen_unbekannt","meldung":"Kein Parkvorgang für dieses Kennzeichen","kennzeichen":"ZH 123456"}
+
+===== S15: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233667&tz=60
+> Body: {'kennzeichen': 'A1', 'einfahrt': 1798233067}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"A1"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233667&tz=60
+> Body: {'kennzeichen': 'ZH 1234567890123', 'einfahrt': 1798233067}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 1234567890123"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233667&tz=60
+> Body: {'kennzeichen': 'ZH-ÄÖÜ 123456789', 'einfahrt': 1798233067}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH-ÄÖÜ 123456789"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233667&tz=60
+> Body: {'kennzeichen': '1', 'einfahrt': 1798233067}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kennzeichen","meldung":"Kennzeichen ist ungültig"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233667&tz=60
+> Body: {'kennzeichen': 'ZH 12345678901234', 'einfahrt': 1798233067}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kennzeichen","meldung":"Kennzeichen ist ungültig"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233667&tz=60
+> Body: {'kennzeichen': 'ZH-ÄÖÜ 1234567890', 'einfahrt': 1798233067}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kennzeichen","meldung":"Kennzeichen ist ungültig"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233667&tz=60&kz=ZH+12345678901234
+> Body: 
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kz","meldung":"Kennzeichen ist ungültig"}
+
+===== S16: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233667&tz=60
+> Body: {'kennzeichen': 'SG-ÄÖ 42', 'einfahrt': 1798233067}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"SG-ÄÖ 42"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233667&tz=60&kz=SG-%C3%84%C3%96+42
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"SG-ÄÖ 42","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233667&tz=60
+> Body: {'kennzeichen': 'ZH<1>', 'einfahrt': 1798233067}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kennzeichen","meldung":"Kennzeichen ist ungültig"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233667&tz=60
+> Body: {'kennzeichen': 'ZH_1', 'einfahrt': 1798233067}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kennzeichen","meldung":"Kennzeichen ist ungültig"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233667&tz=60
+> Body: {'kennzeichen': 'ZH"1', 'einfahrt': 1798233067}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kennzeichen","meldung":"Kennzeichen ist ungültig"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233667&tz=60
+> Body: {'kennzeichen': 'ZH 1;DROP', 'einfahrt': 1798233067}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kennzeichen","meldung":"Kennzeichen ist ungültig"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233667&tz=60
+> Body: {'kennzeichen': 'ZH 1€', 'einfahrt': 1798233067}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kennzeichen","meldung":"Kennzeichen ist ungültig"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233667&tz=60
+> Body: {'kennzeichen': 'ZH 1😀', 'einfahrt': 1798233067}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kennzeichen","meldung":"Kennzeichen ist ungültig"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233667&tz=60
+> Body: {'kennzeichen': 'ZH é1', 'einfahrt': 1798233067}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kennzeichen","meldung":"Kennzeichen ist ungültig"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233667&tz=60
+> Body: {'kennzeichen': 'ZH ß1', 'einfahrt': 1798233067}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kennzeichen","meldung":"Kennzeichen ist ungültig"}
+
+===== S17: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233667&tz=60
+> Body: {'kennzeichen': '  zh   123456 ', 'einfahrt': 1798233067}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233667&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233667&tz=60&kz=zh+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233667&tz=60&kz=+ZH++123456++
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233667&tz=60
+> Body: {'kennzeichen': 'sg-ü 1', 'einfahrt': 1798233067}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"SG-Ü 1"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233667&tz=60&kz=SG-%C3%9C+1
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"SG-Ü 1","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+
+===== S18: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233668&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1798233068}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233668&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+> POST http://192.168.42.2/bezahlen kz=ZH 123456 betrag=150
+< 303 Location: /bezahlt?kz=ZH%20123456
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233668&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1798233668,"rappen":150}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798234568&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1798233668,"rappen":150}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798234569&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"abgelaufen","bezahlt":false,"bezahltUm":1798233668,"rappen":150}
+
+===== S19: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233668&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1700000000}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233668&tz=60
+> Body: {'kennzeichen': 'GR 1', 'einfahrt': 4294967295}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"GR 1"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233668&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233668&tz=60&kz=GR+1
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"GR 1","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233668&tz=60
+> Body: {'kennzeichen': 'BE 1', 'einfahrt': 1699999999}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"einfahrt","meldung":"Einfahrtszeit ausserhalb des erlaubten Bereichs"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233668&tz=60
+> Body: {'kennzeichen': 'BE 1', 'einfahrt': 0}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"einfahrt","meldung":"Einfahrtszeit ausserhalb des erlaubten Bereichs"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233668&tz=60
+> Body: {'kennzeichen': 'BE 1', 'einfahrt': -1}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"einfahrt","meldung":"Einfahrtszeit ausserhalb des erlaubten Bereichs"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233668&tz=60
+> Body: {'kennzeichen': 'BE 1', 'einfahrt': 4294967296}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"einfahrt","meldung":"Einfahrtszeit ausserhalb des erlaubten Bereichs"}
+
+===== S20: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233668&tz=60
+> Body: b'{"kennzeichen":"ZH 123456","einfahrt":1798233068                                                                                                                                                                                                                                                          ... (515 Zeichen)
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233668&tz=60
+> Body: b'{"kennzeichen":"ZH 123456","einfahrt":1798233068                                                                                                                                                                                                                                                          ... (516 Zeichen)
+< 413 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"zu_gross","meldung":"Request-Body ist zu gross"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233668&tz=60
+> Body: {'kennzeichen': 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA... (1043 Zeichen)
+< 413 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"zu_gross","meldung":"Request-Body ist zu gross"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233668&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+
+===== S21: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233669&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1798233069}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233669&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233669&tz=60&kz=ZH+999999
+> Body: 
+< 404 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"kennzeichen_unbekannt","meldung":"Kein Parkvorgang für dieses Kennzeichen","kennzeichen":"ZH 999999"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233669&tz=60
+> Body: 
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kz","meldung":"Parameter kz fehlt oder ist leer"}
+> GET http://192.168.42.2/api/status?key=x&t=1798233669&tz=60&kz=ZH+123456
+> Body: 
+< 403 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"key","meldung":"API-Key fehlt oder ist falsch"}
+> PUT http://192.168.42.2/api/status?key=m450-parksystem&t=1798233669&tz=60
+> Body: 
+< 405 Content-Type: application/json; charset=utf-8 Allow: GET
+< {"fehler":"methode","meldung":"Erlaubt ist nur GET"}
+> GET http://192.168.42.2/api/x
+> Body: 
+< 404 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"nicht_gefunden","meldung":"Unbekannter Endpunkt"}
+> POST http://192.168.42.2/api/schranke?key=m450-parksystem&t=1798233669&tz=60
+> Body: {}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"offen":true}
+
+===== S22: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233669&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1798233069}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233669&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233669&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+> POST http://192.168.42.2/bezahlen kz=ZH 123456 betrag=150
+< 303 Location: /bezahlt?kz=ZH%20123456
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233669&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1798233669,"rappen":150}
+
+===== S23: bestanden =====
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233669&tz=60&kz=ZH+999999
+> Body: 
+< 404 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"kennzeichen_unbekannt","meldung":"Kein Parkvorgang für dieses Kennzeichen","kennzeichen":"ZH 999999"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233669&tz=60
+> Body: 
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kz","meldung":"Parameter kz fehlt oder ist leer"}
+> GET http://192.168.42.2/api/status?key=x&t=1798233669&tz=60&kz=ZH+123456
+> Body: 
+< 403 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"key","meldung":"API-Key fehlt oder ist falsch"}
+> POST http://192.168.42.2/api/status?key=m450-parksystem&t=1798233669&tz=60
+> Body: {}
+< 405 Content-Type: application/json; charset=utf-8 Allow: GET
+< {"fehler":"methode","meldung":"Erlaubt ist nur GET"}
+> GET http://192.168.42.2/api/x?key=m450-parksystem&t=1798233669&tz=60
+> Body: 
+< 404 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"nicht_gefunden","meldung":"Unbekannter Endpunkt"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233669&tz=60
+> Body: {x
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"json","meldung":"Request-Body ist kein gültiges JSON-Objekt"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233669&tz=60
+> Body: {'kennzeichen': 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA... (643 Zeichen)
+< 413 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"zu_gross","meldung":"Request-Body ist zu gross"}
+
+===== S24: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233670&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1798233070}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233670&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+> POST http://192.168.42.2/bezahlen kz=ZH 123456 betrag=150
+< 303 Location: /bezahlt?kz=ZH%20123456
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233670&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1798230670}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233670&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233670&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+
+===== S25: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233670&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1798233070}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+> POST http://192.168.42.2/api/ausfahrt?key=m450-parksystem&t=1798233670&tz=60
+> Body: {'kennzeichen': 'ZH 999999'}
+< 404 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"kennzeichen_unbekannt","meldung":"Kein Parkvorgang für dieses Kennzeichen","kennzeichen":"ZH 999999"}
+> POST http://192.168.42.2/api/ausfahrt?key=m450-parksystem&t=1798233670&tz=60
+> Body: {}
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"parameter","feld":"kennzeichen","meldung":"Feld kennzeichen fehlt oder ist kein Text"}
+> POST http://192.168.42.2/api/ausfahrt?key=falsch&t=1798233670&tz=60
+> Body: {'kennzeichen': 'ZH 123456'}
+< 403 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"key","meldung":"API-Key fehlt oder ist falsch"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233670&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+
+===== S26: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233670&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1798233070}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+> POST http://192.168.42.2/api/reset?t=1798233670&tz=60
+> Body: {}
+< 403 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"key","meldung":"API-Key fehlt oder ist falsch"}
+> POST http://192.168.42.2/api/reset?key=falsch&t=1798233670&tz=60
+> Body: {}
+< 403 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"key","meldung":"API-Key fehlt oder ist falsch"}
+> POST http://192.168.42.2/api/schranke?t=1798233670&tz=60
+> Body: {}
+< 403 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"key","meldung":"API-Key fehlt oder ist falsch"}
+> POST http://192.168.42.2/api/schranke?key=falsch&t=1798233670&tz=60
+> Body: {}
+< 403 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"key","meldung":"API-Key fehlt oder ist falsch"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233670&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+
+===== S27: bestanden =====
+> GET http://192.168.42.1/api/hello?key=m450-parksystem&t=1798233671&tz=60&ok=1
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"uhrGueltig":true,"t":1798233669,"tz":60}
+> GET http://192.168.42.1/api/hello?key=falsch&t=1798233671&tz=60&ok=1
+> Body: 
+< 403 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"key","meldung":"API-Key fehlt oder ist falsch"}
+> POST http://192.168.42.1/api/hello?key=m450-parksystem&t=1798233671&tz=60&ok=1
+> Body: {}
+< 405 Content-Type: application/json; charset=utf-8 Allow: GET
+< {"fehler":"methode","meldung":"Erlaubt ist nur GET"}
+
+===== S28: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233671&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1798233071}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233671&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+> POST http://192.168.42.2/bezahlen kz=ZH 123456 betrag=150
+< 303 Location: /bezahlt?kz=ZH%20123456
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233671&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1798233671,"rappen":150}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=abc&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1798233671,"rappen":150}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1600000000&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1798233671,"rappen":150}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798234572&tz=9999&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1798233671,"rappen":150}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798234572&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"abgelaufen","bezahlt":false,"bezahltUm":1798233671,"rappen":150}
+
+===== S29: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233671&tz=60
+> Body: {'kennzeichen': 'ZH 1', 'einfahrt': 1798233071}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 1"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233671&tz=60
+> Body: {'kennzeichen': 'ZH 2', 'einfahrt': 1798233071}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 2"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233671&tz=60
+> Body: {'kennzeichen': 'ZH 3', 'einfahrt': 1798233071}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 3"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233671&tz=60
+> Body: {'kennzeichen': 'ZH 4', 'einfahrt': 1798233071}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 4"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233671&tz=60
+> Body: {'kennzeichen': 'ZH 5', 'einfahrt': 1798233071}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 5"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233671&tz=60
+> Body: {'kennzeichen': 'ZH 6', 'einfahrt': 1798233071}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 6"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233671&tz=60
+> Body: {'kennzeichen': 'ZH 7', 'einfahrt': 1798233071}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 7"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233671&tz=60
+> Body: {'kennzeichen': 'ZH 8', 'einfahrt': 1798233071}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 8"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233671&tz=60
+> Body: {'kennzeichen': 'ZH 9', 'einfahrt': 1798233071}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 9"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233672&tz=60
+> Body: {'kennzeichen': 'ZH 10', 'einfahrt': 1798233072}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 10"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233672&tz=60
+> Body: {'kennzeichen': 'ZH 11', 'einfahrt': 1798233072}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 11"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233672&tz=60
+> Body: {'kennzeichen': 'ZH 12', 'einfahrt': 1798233072}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 12"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233672&tz=60
+> Body: {'kennzeichen': 'ZH 13', 'einfahrt': 1798233072}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 13"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233672&tz=60
+> Body: {'kennzeichen': 'ZH 14', 'einfahrt': 1798233072}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 14"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233672&tz=60
+> Body: {'kennzeichen': 'ZH 15', 'einfahrt': 1798233072}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 15"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233672&tz=60
+> Body: {'kennzeichen': 'ZH 16', 'einfahrt': 1798233072}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 16"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233672&tz=60
+> Body: {'kennzeichen': 'ZH 17', 'einfahrt': 1798233072}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 17"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233672&tz=60
+> Body: {'kennzeichen': 'ZH 18', 'einfahrt': 1798233072}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 18"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233672&tz=60
+> Body: {'kennzeichen': 'ZH 19', 'einfahrt': 1798233072}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 19"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233672&tz=60
+> Body: {'kennzeichen': 'ZH 20', 'einfahrt': 1798233072}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 20"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233672&tz=60
+> Body: {'kennzeichen': 'ZH 21', 'einfahrt': 1798233072}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 21"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233672&tz=60
+> Body: {'kennzeichen': 'ZH 22', 'einfahrt': 1798233072}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 22"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233673&tz=60
+> Body: {'kennzeichen': 'ZH 23', 'einfahrt': 1798233073}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 23"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233673&tz=60
+> Body: {'kennzeichen': 'ZH 24', 'einfahrt': 1798233073}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 24"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233673&tz=60
+> Body: {'kennzeichen': 'ZH 25', 'einfahrt': 1798233073}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 25"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233673&tz=60
+> Body: {'kennzeichen': 'ZH 26', 'einfahrt': 1798233073}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 26"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233673&tz=60
+> Body: {'kennzeichen': 'ZH 27', 'einfahrt': 1798233073}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 27"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233673&tz=60
+> Body: {'kennzeichen': 'ZH 28', 'einfahrt': 1798233073}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 28"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233673&tz=60
+> Body: {'kennzeichen': 'ZH 29', 'einfahrt': 1798233073}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 29"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233673&tz=60
+> Body: {'kennzeichen': 'ZH 30', 'einfahrt': 1798233073}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 30"}
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233673&tz=60
+> Body: {'kennzeichen': 'ZH 31', 'einfahrt': 1798233073}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 31"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233673&tz=60&kz=ZH+1
+> Body: 
+< 404 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"kennzeichen_unbekannt","meldung":"Kein Parkvorgang für dieses Kennzeichen","kennzeichen":"ZH 1"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233673&tz=60&kz=ZH+2
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 2","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233673&tz=60&kz=ZH+31
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 31","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+
+===== S30: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233673&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1798233073}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+
+===== S31: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233675&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1798233075}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+
+===== S32: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233676&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1798233076}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233676&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+> POST http://192.168.42.2/bezahlen kz=ZH 123456 betrag=150
+< 303 Location: /bezahlt?kz=ZH%20123456
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233677&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1798233676,"rappen":150}
+
+===== S33: bestanden =====
+> POST http://192.168.42.2/api/einfahrt?key=m450-parksystem&t=1798233677&tz=60
+> Body: {'kennzeichen': 'ZH 123456', 'einfahrt': 1798233077}
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"ok":true,"kennzeichen":"ZH 123456"}
+> GET http://192.168.42.2/api/ausfahrt?key=m450-parksystem&t=1798233677&tz=60&kz=ZH+123456
+> Body: 
+< 405 Content-Type: application/json; charset=utf-8 Allow: POST
+< {"fehler":"methode","meldung":"Erlaubt ist nur POST"}
+> POST http://192.168.42.2/api/ausfahrt?key=m450-parksystem&t=1798233677&tz=60
+> Body: {"kennzeichen":"ZH 123456"
+< 400 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"json","meldung":"Request-Body ist kein gültiges JSON-Objekt"}
+> POST http://192.168.42.2/api/ausfahrt?key=m450-parksystem&t=1798233677&tz=60
+> Body: b'{"kennzeichen":"ZH 123456"                                                                                                                                                                                                                                                                                ... (603 Zeichen)
+< 413 Content-Type: application/json; charset=utf-8 Allow: None
+< {"fehler":"zu_gross","meldung":"Request-Body ist zu gross"}
+> GET http://192.168.42.2/api/status?key=m450-parksystem&t=1798233677&tz=60&kz=ZH+123456
+> Body: 
+< 200 Content-Type: application/json; charset=utf-8 Allow: None
+< {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0}
+
+===== S34: bestanden =====
+> GET http://192.168.42.2/api/schranke?key=m450-parksystem&t=1798233677&tz=60
+> Body: 
+< 405 Content-Type: application/json; charset=utf-8 Allow: POST
+< {"fehler":"methode","meldung":"Erlaubt ist nur POST"}
+> DELETE http://192.168.42.2/api/schranke?key=m450-parksystem&t=1798233677&tz=60
+> Body: 
+< 405 Content-Type: application/json; charset=utf-8 Allow: POST
+< {"fehler":"methode","meldung":"Erlaubt ist nur POST"}
