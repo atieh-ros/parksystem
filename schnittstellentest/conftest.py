@@ -37,6 +37,20 @@ def zeitzone_minuten():
     return int(offset.total_seconds() // 60)
 
 
+def wert_text(felder, formular=False):
+    """Body für das Protokoll, mit sichtbarem Datentyp: Text in Anführungszeichen, Zahlen ohne."""
+    teile = []
+    for k, v in felder.items():
+        if isinstance(v, str):
+            t = v if len(v) <= 20 else v[:20] + f"… ({len(v)} Zeichen)"
+            teile.append(t if k == "kennzeichen" and not formular else f'{k}="{t}"')
+        elif isinstance(v, float):
+            teile.append(f"{k}={v} (Kommazahl)")
+        else:
+            teile.append(f"{k}={v} (Zahl)" if k == "kennzeichen" else f"{k}={v}")
+    return ("Formular: " if formular else "") + ", ".join(teile)
+
+
 class KassenApi:
     """Kleiner HTTP-Client für die Kasse. Jede Anfrage wird für das Testprotokoll notiert."""
 
@@ -60,10 +74,11 @@ class KassenApi:
         r = requests.request(methode, self.url + pfad, params=params, json=json_body, data=daten,
                              headers=headers, timeout=TIMEOUT_S, allow_redirects=False)
         if notieren:
-            self.notieren(methode, pfad, params, json_body if json_body is not None else daten, r)
+            self.notieren(methode, pfad, params, json_body if json_body is not None else daten, r,
+                          formular=json_body is None and isinstance(daten, dict))
         return r
 
-    def notieren(self, methode, pfad, params, gesendet, r):
+    def notieren(self, methode, pfad, params, gesendet, r, formular=False):
         anzeige = pfad
         if params and "kz" in params:
             anzeige += f"?kz={params['kz']}"
@@ -90,12 +105,7 @@ class KassenApi:
             kurz = " (kein JSON)"
         eingabe = ""
         if isinstance(gesendet, dict) and gesendet:
-            teile = []
-            for k, v in gesendet.items():
-                v = str(v)
-                v = v[:20] + f"… ({len(v)} Zeichen)" if len(v) > 20 else v
-                teile.append(v if k == "kennzeichen" else f"{k}={v}")
-            eingabe = " [" + ", ".join(teile) + "]"
+            eingabe = " [" + wert_text(gesendet, formular) + "]"
         elif isinstance(gesendet, (bytes, str)) and gesendet:
             eingabe = f" [Body {len(gesendet)} Bytes]" if len(gesendet) > 60 else f" [Body {gesendet!r}]"
         self.log.append(f"{methode} {anzeige}{eingabe} → {r.status_code}{kurz}")

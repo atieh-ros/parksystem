@@ -67,7 +67,17 @@ static const char* name(Bezahlstatus s) {
 static void ist(const std::string& text) { TEST_MESSAGE(("Ist: " + text).c_str()); }
 
 static std::string kurz(const std::string& body) {
-  return body.size() > 130 ? body.substr(0, 127) + "..." : body;
+  std::string b;
+  for (char c : body) b += (c == '\n') ? std::string("\\n") : std::string(1, c);
+  if (b.empty()) b = "(leer)";
+  return b.size() > 220 ? b.substr(0, 217) + "..." : b;
+}
+
+// Antwort, die der HttpStub für einen Endpunkt gerade liefert (für das Protokoll)
+static std::string antwortText(const std::string& endpunkt) {
+  auto it = http->antworten.find(endpunkt);
+  HttpErgebnis e = it == http->antworten.end() ? http->standard : it->second;
+  return std::to_string(e.code) + " " + kurz(e.body);
 }
 
 static Bezahlstatus auswerten(int code, const std::string& body, const char* kz = "ZH 123456") {
@@ -84,8 +94,12 @@ static Ergebnis ausfahren(const char* kz) {
     const std::string& p = http->anfragen[i].pfad;
     anfragen += (anfragen.empty() ? "" : ", ") + http->anfragen[i].methode + " " + p.substr(0, p.find('?'));
   }
-  ist(std::string("Ausfahrt ") + (r.geoeffnet ? "geöffnet" : "zu") + " «" + r.meldung + "», Anfragen: " +
-      (anfragen.empty() ? "keine" : anfragen));
+  std::string antwort;
+  if (anfragen.find("/api/status") != std::string::npos) antwort += "Kasse antwortet /api/status: " + antwortText("/api/status");
+  if (anfragen.find("/api/schranke") != std::string::npos) antwort += "; /api/schranke: " + antwortText("/api/schranke");
+  if (anfragen.find("/api/ausfahrt") != std::string::npos) antwort += "; /api/ausfahrt: " + antwortText("/api/ausfahrt");
+  ist((antwort.empty() ? std::string("") : antwort + " -> ") + "Ausfahrt " + (r.geoeffnet ? "geöffnet" : "zu") + " «" +
+      r.meldung + "», Anfragen: " + (anfragen.empty() ? "keine" : anfragen));
   return r;
 }
 
@@ -425,7 +439,7 @@ void test_C25_reset_nur_bei_bestaetigung_erfolgreich() {
   for (const HttpErgebnis& f : falsch) {
     http->antworten["/api/reset"] = f;
     TEST_ASSERT_FALSE(parkhaus->zuruecksetzen("betreiber1"));  // Admin-Panel meldet «Kasse nicht erreichbar»
-    text += "; " + std::to_string(f.code) + " -> nicht bestätigt";
+    text += "; " + std::to_string(f.code) + " " + kurz(f.body) + " -> nicht bestätigt";
   }
   ist(text);
 }
