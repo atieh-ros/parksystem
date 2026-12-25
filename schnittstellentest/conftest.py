@@ -67,6 +67,13 @@ class KassenApi:
         anzeige = pfad
         if params and "kz" in params:
             anzeige += f"?kz={params['kz']}"
+        if params and "t" in params:
+            try:
+                abweichung = abs(int(params["t"]) - int(time.time()))
+            except ValueError:
+                abweichung = None
+            if abweichung is None or abweichung > 5 or params.get("tz") != str(zeitzone_minuten()):
+                anzeige += f" (t={params['t']}, tz={params.get('tz')})"
         if params and params.get("key") != API_KEY:
             anzeige += " (key " + ("fehlt" if "key" not in params else f"={params['key']!r}") + ")"
         kurz = ""
@@ -82,9 +89,13 @@ class KassenApi:
         except ValueError:
             kurz = " (kein JSON)"
         eingabe = ""
-        if isinstance(gesendet, dict) and "kennzeichen" in gesendet:
-            kz = str(gesendet["kennzeichen"])
-            eingabe = f" [{kz[:20] + f'… ({len(kz)} Zeichen)' if len(kz) > 20 else kz}]"
+        if isinstance(gesendet, dict) and gesendet:
+            teile = []
+            for k, v in gesendet.items():
+                v = str(v)
+                v = v[:20] + f"… ({len(v)} Zeichen)" if len(v) > 20 else v
+                teile.append(v if k == "kennzeichen" else f"{k}={v}")
+            eingabe = " [" + ", ".join(teile) + "]"
         elif isinstance(gesendet, (bytes, str)) and gesendet:
             eingabe = f" [Body {len(gesendet)} Bytes]" if len(gesendet) > 60 else f" [Body {gesendet!r}]"
         self.log.append(f"{methode} {anzeige}{eingabe} → {r.status_code}{kurz}")
