@@ -104,7 +104,7 @@ def test_S06_schranke_oeffnen(api):
     Bezug: 2.4 POST /api/schranke, US 3
     Vorbedingung: Servo an Pico 1 angeschlossen
     Testdaten: Body {}
-    Erwartet: 200 {"ok":true,"offen":true}; Servo öffnet und schliesst nach 5 s (von Auge, siehe Protokoll 5.1)"""
+    Erwartet: 200 {"ok":true,"offen":true}; Servo öffnet und schliesst nach 5 s (von Auge, siehe Protokoll 5.4)"""
     r = api.schranke()
     assert r.status_code == 200
     assert body(r) == {"ok": True, "offen": True}
@@ -399,7 +399,7 @@ def test_S26_reset_und_schranke_ohne_key(api):
 def test_S27_hello_an_pico2(api, pico2_url):
     """Pico 1 meldet sich bei Pico 2
     Bezug: 2.5 GET /api/hello
-    Vorbedingung: Pico 2 läuft (192.168.42.1), Uhr von Pico 2 gestellt
+    Vorbedingung: Pico 2 läuft (192.168.42.1), Uhr von Pico 2 gestellt. Nebenwirkung: Pico 2 hält danach das Notebook bis zum nächsten hello von Pico 1 (höchstens 5 s) für die Kasse
     Testdaten: GET mit richtigem key; GET mit key=falsch; POST mit richtigem key
     Erwartet: 200 mit ok true, uhrGueltig (true/false), t und tz (ganze Zahlen); 403 key; 405 methode (Allow: GET)"""
     pico2 = KassenApi(pico2_url)

@@ -81,7 +81,13 @@ class KassenApi:
                     kurz = " ok=true"
         except ValueError:
             kurz = " (kein JSON)"
-        self.log.append(f"{methode} {anzeige} → {r.status_code}{kurz}")
+        eingabe = ""
+        if isinstance(gesendet, dict) and "kennzeichen" in gesendet:
+            kz = str(gesendet["kennzeichen"])
+            eingabe = f" [{kz[:20] + f'… ({len(kz)} Zeichen)' if len(kz) > 20 else kz}]"
+        elif isinstance(gesendet, (bytes, str)) and gesendet:
+            eingabe = f" [Body {len(gesendet)} Bytes]" if len(gesendet) > 60 else f" [Body {gesendet!r}]"
+        self.log.append(f"{methode} {anzeige}{eingabe} → {r.status_code}{kurz}")
         gesendet_text = "" if gesendet is None else str(gesendet)
         if len(gesendet_text) > 300:
             gesendet_text = gesendet_text[:300] + f"... ({len(gesendet_text)} Zeichen)"
@@ -202,7 +208,7 @@ def pytest_runtest_makereport(item, call):
         status = "bestanden"
     else:
         meldung = str(call.excinfo.value).strip().splitlines()[0] if call.excinfo else "Fehler"
-        ist = "FEHLER: " + meldung[:200] + ("\n" + "\n".join(log[-6:]) if log else "")
+        ist = "FEHLER: " + meldung[:200] + ("\n" + "\n".join(log) if log else "")
         status = "nicht bestanden"
     _ergebnisse.append({
         "ID": tid.group(1).replace("S", "S-") if tid else item.name,

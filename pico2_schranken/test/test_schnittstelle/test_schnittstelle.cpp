@@ -52,7 +52,7 @@ static std::string statusJson(const char* kz, const char* status, bool bezahlt, 
 
 // ---------- Tatsächliches Ergebnis für das Testprotokoll ----------
 // Jeder Test schreibt mit TEST_MESSAGE, was wirklich herausgekommen ist («Ist: ...»).
-// tools: testprotokoll_client.py sammelt diese Zeilen aus der Ausgabe von pio test.
+// Mit «pio test -e native -v» erscheinen diese Zeilen in der Ausgabe (INFO).
 static const char* name(Bezahlstatus s) {
   switch (s) {
     case Bezahlstatus::Bezahlt: return "Bezahlt";
@@ -113,6 +113,8 @@ void test_json_lesen_gueltig_und_typen() {
   TEST_ASSERT_FALSE(o.text("b", t));           // 42 ist kein Text
   TEST_ASSERT_FALSE(o.wahrheitswert("a", w));  // "Text" ist kein Wahrheitswert
   TEST_ASSERT_TRUE(json::lesen("{}", o));
+  ist("a=\"" + t + "\" (Text), b=" + json::zahl(n) + " (Zahl), c=" + (w ? "true" : "false") +
+      " (Wahrheitswert), e=null, {} gültig; 42 als Text und \"Text\" als Wahrheitswert abgelehnt");
 }
 
 void test_json_lesen_ungueltig() {
@@ -120,9 +122,12 @@ void test_json_lesen_ungueltig() {
   const char* falsch[] = {"",           "status=bezahlt",     "{",           "{\"a\":1",       "{\"a\":1,}",
                           "{a:1}",      "{\"a\":01}",         "{\"a\":1.5}", "{\"a\":[1]}",    "{\"a\":{\"b\":1}}",
                           "{\"a\":1}x", "{\"a\":\"ohne Ende}", "[1,2]",      "{\"a\":tru}",    "{\"a\":\"\\x\"}"};
+  int abgelehnt = 0;
   for (const char* f : falsch) {
     TEST_ASSERT_FALSE_MESSAGE(json::lesen(f, o), f);
+    abgelehnt++;
   }
+  ist(std::to_string(abgelehnt) + " von 15 ungültigen Eingaben abgelehnt");
 }
 
 void test_json_text_escape_und_umlaute() {
@@ -134,6 +139,7 @@ void test_json_text_escape_und_umlaute() {
   TEST_ASSERT_TRUE(json::lesen("{\"kz\":\"SG-\\u00dc 1\"}", o));
   TEST_ASSERT_TRUE(o.text("kz", t));
   TEST_ASSERT_EQUAL_STRING("SG-Ü 1", t.c_str());
+  ist("geschrieben: " + json::text("a\"b\\c\n") + "; gelesen \\u00dc als \"" + t + "\"");
 }
 
 // ---------- Auswertung der Status-Antwort (Spezifikation 2.4 / 2.6) ----------
@@ -270,15 +276,22 @@ void test_C14_einfahrt_anfrage_mit_json_body() {
 
 void test_C15_einfahrt_ohne_bestaetigung_wird_spaeter_nachgeliefert() {
   http->antwort("/api/einfahrt", 500, "");
-  TEST_ASSERT_TRUE(parkhaus->einfahrt("ZH 123456").geoeffnet);  // Einfahrt öffnet trotzdem (US 1)
+  bool offen = parkhaus->einfahrt("ZH 123456").geoeffnet;
+  TEST_ASSERT_TRUE(offen);  // Einfahrt öffnet trotzdem (US 1)
   parkhaus->aktualisieren();
-  TEST_ASSERT_FALSE(parkhaus->offene()[0].sync);
+  bool sync1 = parkhaus->offene()[0].sync;
+  int n1 = http->anzahl("POST", "/api/einfahrt");
+  TEST_ASSERT_FALSE(sync1);
   http->antwort("/api/einfahrt", 200, "{\"ok\":true,\"kennzeichen\":\"ZH 123456\"}");
   uhr->vorspulenMs(Parkhaus::SYNC_INTERVALL_MS);
   parkhaus->aktualisieren();
-  TEST_ASSERT_TRUE(parkhaus->offene()[0].sync);
-  TEST_ASSERT_EQUAL_INT(2, http->anzahl("POST", "/api/einfahrt"));
-  ist("1. Meldung 500 -> nicht übermittelt, nach 2 s 2. Meldung 200 -> übermittelt (2 × POST /api/einfahrt)");
+  bool sync2 = parkhaus->offene()[0].sync;
+  int n2 = http->anzahl("POST", "/api/einfahrt");
+  TEST_ASSERT_TRUE(sync2);
+  TEST_ASSERT_EQUAL_INT(2, n2);
+  ist(std::string("Einfahrt ") + (offen ? "geöffnet" : "zu") + "; nach 1. Meldung (500): " + std::to_string(n1) +
+      " POST /api/einfahrt, übermittelt=" + (sync1 ? "ja" : "nein") + "; nach 2 s (200): " + std::to_string(n2) +
+      " POST /api/einfahrt, übermittelt=" + (sync2 ? "ja" : "nein"));
 }
 
 // ---------- Verhalten der Schranke (Spezifikation 2.6), echter Parkhaus-Code ----------
@@ -365,7 +378,10 @@ void test_C22_kasse_kennt_fahrzeug_nicht_einfahrt_wird_nachgeliefert() {
   TEST_ASSERT_EQUAL_STRING(MSG_NICHT_BEZAHLT, r.meldung.c_str());
   parkhaus->aktualisieren();  // Einfahrt wird mit der ursprünglichen Einfahrtszeit erneut gemeldet
   TEST_ASSERT_EQUAL_INT(1, http->anzahl("POST", "/api/einfahrt"));
-  TEST_ASSERT_NOT_EQUAL(std::string::npos, http->anfragen.back().body.find(json::zahl(parkhaus->offene()[0].einfahrt)));
+  const HttpMock::Anfrage& a = http->anfragen.back();
+  TEST_ASSERT_NOT_EQUAL(std::string::npos, a.body.find(json::zahl(parkhaus->offene()[0].einfahrt)));
+  ist("danach: " + a.methode + " " + a.pfad.substr(0, a.pfad.find('?')) + " Body " + a.body + " (Einfahrtszeit " +
+      json::zahl(parkhaus->offene()[0].einfahrt) + " = ursprüngliche)");
 }
 
 void test_C23_bezahlt_aber_schranke_nicht_bestaetigt_bleibt_offen() {
