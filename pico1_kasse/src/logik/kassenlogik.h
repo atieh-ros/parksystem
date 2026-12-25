@@ -29,10 +29,10 @@ class Kassenlogik {
   // Gespeicherte Parkvorgänge laden (nach einem Neustart)
   void starten();
 
-  // Pico 2 meldet eine Einfahrt. false = ungültige Parameter.
+  // Pico 2 meldet eine Einfahrt. false = ungültiges Kennzeichen oder Einfahrtszeit 0.
   bool einfahrtMelden(const std::string& kennzeichenRoh, uint32_t einfahrt);
-  // Pico 2 meldet die Ausfahrt: Parkvorgang entfernen
-  void ausfahrtMelden(const std::string& kennzeichenRoh);
+  // Pico 2 meldet die Ausfahrt: Parkvorgang entfernen. false = Kennzeichen war nicht bekannt.
+  bool ausfahrtMelden(const std::string& kennzeichenRoh);
   void zuruecksetzen();
 
   // nullptr = kein Parkvorgang für dieses Kennzeichen

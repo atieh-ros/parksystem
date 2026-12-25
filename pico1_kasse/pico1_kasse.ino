@@ -6,19 +6,19 @@
     - Kassen-Weboberfläche: Kennzeichen eingeben, Betrag anzeigen, bezahlen (simuliert)
     - Tarif CHF 1.50 pro angebrochene 15 Minuten, Karenzzeit 15 Minuten
     - Quittung optional
-  Schnittstelle zu Pico 2 (Schranken):
-    - Pico 2 meldet jede Einfahrt        GET /api/einfahrt?kz=..&einfahrt=..
-    - Pico 2 fragt bei der Ausfahrt      GET /api/status?kz=..
-    - Pico 2 meldet die Ausfahrt         GET /api/ausfahrt?kz=..
-    - Reset aus dem Admin-Panel          GET /api/reset
-    - Ausfahrtsschranke öffnen           GET /api/schranke
+  Schnittstelle zu Pico 2 (Schranken), JSON, genaue Spezifikation im Dokument zu A07-01:
+    - Pico 2 fragt bei der Ausfahrt      GET  /api/status?kz=..
+    - Pico 2 meldet jede Einfahrt        POST /api/einfahrt  {"kennzeichen":..,"einfahrt":..}
+    - Pico 2 meldet die Ausfahrt         POST /api/ausfahrt  {"kennzeichen":..}
+    - Reset aus dem Admin-Panel          POST /api/reset
+    - Ausfahrtsschranke öffnen           POST /api/schranke
   Der Servo der Ausfahrtsschranke hängt an Pico 1 (Signal GP8 = Pin 11).
   Pico 1 entscheidet nicht selbst, wann er öffnet: das macht Pico 2.
   Pico 1 verbindet sich mit dem WLAN, das Pico 2 aufspannt, und meldet sich
   alle 5 Sekunden bei Pico 2 (/api/hello). Dabei wird die Uhrzeit abgeglichen.
 
-  Aufbau (Branch testdoubles):
-    src/logik/    Logik ohne Hardware (Kassenlogik, Tarif, Kennzeichen, Schnittstellen), automatisch getestet
+  Aufbau:
+    src/logik/    Logik ohne Hardware (Kassenlogik, KassenApi, JSON, Tarif, Kennzeichen), automatisch getestet
     src/adapter/  produktive Implementierungen der Schnittstellen (Servo, LittleFS, millis)
     dieser Sketch Weboberfläche, WLAN und Verdrahtung der Objekte (Dependency Injection)
 */
@@ -29,6 +29,8 @@
 #include <LittleFS.h>
 #include <time.h>
 #include "src/logik/kassenlogik.h"
+#include "src/logik/kassen_api.h"
+#include "src/logik/json.h"
 #include "src/logik/kennzeichen.h"
 #include "src/logik/tarif.h"
 #include "src/adapter/pico_uhr.h"
@@ -45,7 +47,7 @@ const char* PICO2_ADRESSE = "192.168.42.1";  // Standard-IP des Access Points vo
 const IPAddress KASSE_IP(192, 168, 42, 2);
 const IPAddress GATEWAY_IP(192, 168, 42, 1);
 const IPAddress SUBNETZ(255, 255, 255, 0);
-const char* FIRMWARE_VERSION = "1.2.1";
+const char* FIRMWARE_VERSION = "1.3.0";
 const uint32_t HELLO_INTERVALL_MS = 5000;
 const uint32_t WLAN_NEUVERSUCH_MS = 10000;
 const uint16_t HTTP_TIMEOUT_MS = 1500;
@@ -61,6 +63,7 @@ PicoUhr uhr;
 ServoSchranke servoAusfahrt("Ausfahrt", PIN_SERVO_AUSFAHRT, WINKEL_ZU, WINKEL_OFFEN);
 FlashSpeicher speicher;
 Kassenlogik kasse(uhr, speicher, servoAusfahrt);
+KassenApi api(kasse, API_KEY, [](const std::string& t, const std::string& tz) { uhr.setzen(ard(t), ard(tz)); });
 
 bool fsOk = false;
 bool pico2Online = false;
@@ -356,66 +359,39 @@ void seiteQuittung() {
   sendeSeite(h);
 }
 
-// ---------- Schnittstelle zu Pico 2 ----------
-bool apiErlaubt() {
-  if (server.arg("key") != API_KEY) {
-    server.send(403, "text/plain", "fehler=key\n");
-    return false;
+// ---------- Schnittstelle zu Pico 2 (Spezifikation: A07-01, Kapitel 2) ----------
+// Die Auswertung macht KassenApi (src/logik, native getestet). Hier wird nur die Anfrage
+// aus dem WebServer ausgelesen und die Antwort zurückgeschickt.
+String methodeText(HTTPMethod m) {
+  switch (m) {
+    case HTTP_GET: return "GET";
+    case HTTP_POST: return "POST";
+    case HTTP_PUT: return "PUT";
+    case HTTP_DELETE: return "DELETE";
+    case HTTP_PATCH: return "PATCH";
+    case HTTP_HEAD: return "HEAD";
+    case HTTP_OPTIONS: return "OPTIONS";
+    default: return "ANDERE";
   }
-  // Pico 2 schickt seine Uhrzeit mit. Pico 2 ist die Referenzuhr.
-  if (server.arg("t").length() > 0) {
-    uhr.setzen(server.arg("t"), server.arg("tz"));
-  }
-  return true;
 }
 
-void apiEinfahrt() {
-  if (!apiErlaubt()) return;
-  std::string kz = kzArg();
-  uint32_t einfahrt = strtoul(server.arg("einfahrt").c_str(), nullptr, 10);
-  if (!kasse.einfahrtMelden(kz, einfahrt)) {
-    server.send(400, "text/plain", "fehler=parameter\n");
-    return;
+void apiAnfrage() {
+  ApiAnfrage a;
+  a.methode = std_(methodeText(server.method()));
+  a.pfad = std_(server.uri());
+  a.key = std_(server.arg("key"));
+  a.kzVorhanden = server.hasArg("kz");
+  a.kz = std_(server.arg("kz"));
+  a.bodyVorhanden = server.hasArg("plain");
+  a.body = std_(server.arg("plain"));
+  a.t = std_(server.arg("t"));
+  a.tz = std_(server.arg("tz"));
+  ApiAntwort r = api.bearbeiten(a);
+  if (!r.erlaubt.empty()) server.sendHeader("Allow", ard(r.erlaubt));
+  server.send(r.code, KassenApi::CONTENT_TYPE, ard(r.body));
+  if (r.code != 200 || a.pfad != "/api/status") {
+    Serial.printf("API %s %s -> %d\n", a.methode.c_str(), a.pfad.c_str(), r.code);
   }
-  Serial.printf("Einfahrt gemeldet: %s\n", kz.c_str());
-  server.send(200, "text/plain", "ok\n");
-}
-
-void apiStatus() {
-  if (!apiErlaubt()) return;
-  std::string kz = kzArg();
-  const Vorgang* v = kasse.finde(kz);
-  String a;
-  switch (kasse.status(kz)) {
-    case Status::Unbekannt: a = "status=unbekannt\n"; break;
-    case Status::Offen: a = "status=offen\n"; break;
-    case Status::Bezahlt: a = "status=bezahlt\n"; break;
-    case Status::Abgelaufen: a = "status=abgelaufen\n"; break;
-  }
-  if (v) {
-    a += "bezahlt=" + String(v->bezahltUm) + "\n";
-    a += "rappen=" + String(v->bezahltRappen) + "\n";
-  }
-  server.send(200, "text/plain", a);
-}
-
-void apiAusfahrt() {
-  if (!apiErlaubt()) return;
-  kasse.ausfahrtMelden(kzArg());
-  server.send(200, "text/plain", "ok\n");
-}
-
-void apiReset() {
-  if (!apiErlaubt()) return;
-  kasse.zuruecksetzen();
-  Serial.println("Reset durch Pico 2");
-  server.send(200, "text/plain", "ok\n");
-}
-
-void apiSchranke() {
-  if (!apiErlaubt()) return;
-  kasse.schrankeOeffnen();
-  server.send(200, "text/plain", "ok\n");
 }
 
 void apiSetTime() {
@@ -449,9 +425,13 @@ void hello() {
   }
   int code = http.GET();
   if (code == 200) {
-    String antwort = http.getString();
-    if (wert(antwort, "ok") == "1") {
-      uhr.setzen(wert(antwort, "t"), wert(antwort, "tz"));
+    // Antwort von Pico 2: {"ok":true,"uhrGueltig":true,"t":1794200000,"tz":60}
+    JsonObjekt antwort;
+    bool gueltig = false;
+    long long t = 0, tz = 0;
+    if (json::lesen(std_(http.getString()), antwort) && antwort.wahrheitswert("uhrGueltig", gueltig) && gueltig &&
+        antwort.zahl("t", t) && antwort.zahl("tz", tz)) {
+      uhr.setzen((uint32_t)t, (int32_t)tz);
     }
     pico2Online = true;
   } else {
@@ -497,13 +477,15 @@ void setup() {
   server.on("/bezahlen", HTTP_POST, aktionBezahlen);
   server.on("/bezahlt", seiteBezahlt);
   server.on("/quittung", seiteQuittung);
-  server.on("/api/einfahrt", apiEinfahrt);
-  server.on("/api/status", apiStatus);
-  server.on("/api/ausfahrt", apiAusfahrt);
-  server.on("/api/reset", apiReset);
-  server.on("/api/schranke", apiSchranke);
   server.on("/api/settime", apiSetTime);
-  server.onNotFound([]() { server.send(404, "text/plain", "Nicht gefunden"); });
+  // Alle anderen /api/...-Pfade beantwortet KassenApi (auch unbekannte mit 404 als JSON)
+  server.onNotFound([]() {
+    if (KassenApi::zustaendig(std_(server.uri()))) {
+      apiAnfrage();
+      return;
+    }
+    server.send(404, "text/plain", "Nicht gefunden");
+  });
 
   letzterWlanVersuch = millis();
   WiFi.config(KASSE_IP, GATEWAY_IP, GATEWAY_IP, SUBNETZ);

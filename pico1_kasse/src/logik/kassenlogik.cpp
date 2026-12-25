@@ -24,7 +24,7 @@ const Vorgang* Kassenlogik::finde(const std::string& kennzeichenRoh) const {
 
 bool Kassenlogik::einfahrtMelden(const std::string& kennzeichenRoh, uint32_t einfahrt) {
   std::string kz = normalisiereKennzeichen(kennzeichenRoh);
-  if (kz.empty() || einfahrt == 0) return false;
+  if (!kennzeichenGueltig(kz) || einfahrt == 0) return false;
   int i = index(kz);
   if (i < 0) {
     if ((int)vorgaenge_.size() >= MAX_VORGAENGE) vorgaenge_.erase(vorgaenge_.begin());  // ältesten verwerfen
@@ -36,11 +36,12 @@ bool Kassenlogik::einfahrtMelden(const std::string& kennzeichenRoh, uint32_t ein
   return true;
 }
 
-void Kassenlogik::ausfahrtMelden(const std::string& kennzeichenRoh) {
+bool Kassenlogik::ausfahrtMelden(const std::string& kennzeichenRoh) {
   int i = index(normalisiereKennzeichen(kennzeichenRoh));
-  if (i < 0) return;
+  if (i < 0) return false;
   vorgaenge_.erase(vorgaenge_.begin() + i);
   speicher_.speichern(vorgaenge_);
+  return true;
 }
 
 void Kassenlogik::zuruecksetzen() {
