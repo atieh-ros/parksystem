@@ -1,4 +1,4 @@
-Rohdaten Client-Tests, 25.12.2026 22:12, Commit 69f3f98, Linux (Entwicklungsumgebung), PlatformIO Core 6.2.0, Unity 2.6.1, g++ 13.3.0
+Rohdaten Client-Tests, 25.12.2026 22:30, Commit 951b910, Linux (Entwicklungsumgebung), PlatformIO Core 6.2.0, Unity 2.6.1, g++ 13.3.0
 Collected 2 tests (test_api, test_kasse)
 
 Processing test_kasse in native environment
@@ -34,7 +34,7 @@ test/test_kasse/test_kasse.cpp:268:test_ausfahrtsschranke_oeffnet_und_schliesst_
 22 Tests 0 Failures 0 Ignored 
 OK
 
------------------ native:test_kasse [PASSED] Took 0.46 seconds -----------------
+----------------- native:test_kasse [PASSED] Took 0.34 seconds -----------------
 
 Processing test_api in native environment
 --------------------------------------------------------------------------------
@@ -59,11 +59,11 @@ test/test_api/test_api.cpp:231:test_ausfahrt_reset_schranke:PASS
 12 Tests 0 Failures 0 Ignored 
 OK
 
------------------- native:test_api [PASSED] Took 0.40 seconds ------------------
+------------------ native:test_api [PASSED] Took 0.33 seconds ------------------
 
 =================================== SUMMARY ===================================
 Environment    Test        Status    Duration
 -------------  ----------  --------  ------------
-native         test_kasse  PASSED    00:00:00.462
-native         test_api    PASSED    00:00:00.400
-================= 34 test cases: 34 succeeded in 00:00:00.862 =================
+native         test_kasse  PASSED    00:00:00.344
+native         test_api    PASSED    00:00:00.335
+================= 34 test cases: 34 succeeded in 00:00:00.678 =================
