@@ -1,4 +1,4 @@
-Rohdaten Client-Tests vor der Korrektur von F-006/F-007: Testcode Commit 096263f (Logik Stand 1.3.1), 25.12.2026 22:47, Linux (Entwicklungsumgebung), PlatformIO Core 6.2.0, Unity 2.6.1, g++ 13.3.0
+Rohdaten Client-Tests vor der Korrektur von F-006/F-007: Arbeitsstand kurz vor Commit 096263f (Tests wie in 096263f, Logik von 1.3.1), 25.12.2026 22:47, Linux (Entwicklungsumgebung), PlatformIO Core 6.2.0, Unity 2.6.1, g++ 13.3.0
 Collected 2 tests (test_parkhaus, test_schnittstelle)
 
 Processing test_schnittstelle in native environment

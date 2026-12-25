@@ -1,4 +1,4 @@
-Rohdaten Client-Tests (Stand 1.3.2), 25.12.2026 23:06, Commit 8c6e8bc, Linux (Entwicklungsumgebung), PlatformIO Core 6.2.0, Unity 2.6.1, g++ 13.3.0
+Rohdaten Client-Tests (Stand 1.3.2), 25.12.2026 23:15, Commit 860d899, Linux (Entwicklungsumgebung), PlatformIO Core 6.2.0, Unity 2.6.1, g++ 13.3.0
 Collected 2 tests (test_api, test_kasse)
 
 Processing test_kasse in native environment
@@ -35,7 +35,7 @@ test/test_kasse/test_kasse.cpp:283:test_F006_gleiche_einfahrt_nochmals_behaelt_z
 23 Tests 0 Failures 0 Ignored 
 OK
 
------------------ native:test_kasse [PASSED] Took 0.55 seconds -----------------
+----------------- native:test_kasse [PASSED] Took 0.42 seconds -----------------
 
 Processing test_api in native environment
 --------------------------------------------------------------------------------
@@ -43,28 +43,29 @@ Building...
 
 
 Testing...
-test/test_api/test_api.cpp:220:test_status_offen_mit_allen_feldern_und_typen:PASS
-test/test_api/test_api.cpp:221:test_status_bezahlt_und_abgelaufen:PASS
-test/test_api/test_api.cpp:222:test_status_unbekannt_404:PASS
-test/test_api/test_api.cpp:223:test_status_parameter_fehlt_leer_ungueltig_400:PASS
-test/test_api/test_api.cpp:224:test_key_falsch_oder_fehlt_403_und_uhr_bleibt:PASS
-test/test_api/test_api.cpp:225:test_falsche_methode_405_mit_allow:PASS
-test/test_api/test_api.cpp:226:test_unbekannter_pfad_404:PASS
-test/test_api/test_api.cpp:227:test_einfahrt_ungueltiges_json_und_felder_400:PASS
-test/test_api/test_api.cpp:228:test_einfahrt_zu_grosser_body_413:PASS
-test/test_api/test_api.cpp:229:test_einfahrt_umlaute_und_escape:PASS
-test/test_api/test_api.cpp:230:test_F004_kennzeichen_nur_erlaubte_zeichen_und_kleine_umlaute:PASS
-test/test_api/test_api.cpp:231:test_ausfahrt_reset_schranke:PASS
+test/test_api/test_api.cpp:230:test_status_offen_mit_allen_feldern_und_typen:PASS
+test/test_api/test_api.cpp:231:test_status_bezahlt_und_abgelaufen:PASS
+test/test_api/test_api.cpp:232:test_status_unbekannt_404:PASS
+test/test_api/test_api.cpp:233:test_status_parameter_fehlt_leer_ungueltig_400:PASS
+test/test_api/test_api.cpp:234:test_key_falsch_oder_fehlt_403_und_uhr_bleibt:PASS
+test/test_api/test_api.cpp:235:test_falsche_methode_405_mit_allow:PASS
+test/test_api/test_api.cpp:236:test_unbekannter_pfad_404:PASS
+test/test_api/test_api.cpp:237:test_einfahrt_ungueltiges_json_und_felder_400:PASS
+test/test_api/test_api.cpp:238:test_einfahrt_zu_grosser_body_413:PASS
+test/test_api/test_api.cpp:239:test_einfahrt_umlaute_und_escape:PASS
+test/test_api/test_api.cpp:240:test_F004_kennzeichen_nur_erlaubte_zeichen_und_kleine_umlaute:PASS
+test/test_api/test_api.cpp:241:test_grosse_zahlen_bei_einfahrt:PASS
+test/test_api/test_api.cpp:242:test_ausfahrt_reset_schranke:PASS
 
 -----------------------
-12 Tests 0 Failures 0 Ignored 
+13 Tests 0 Failures 0 Ignored 
 OK
 
------------------- native:test_api [PASSED] Took 0.34 seconds ------------------
+------------------ native:test_api [PASSED] Took 0.36 seconds ------------------
 
 =================================== SUMMARY ===================================
 Environment    Test        Status    Duration
 -------------  ----------  --------  ------------
-native         test_kasse  PASSED    00:00:00.545
-native         test_api    PASSED    00:00:00.341
-================= 35 test cases: 35 succeeded in 00:00:00.887 =================
+native         test_kasse  PASSED    00:00:00.419
+native         test_api    PASSED    00:00:00.358
+================= 36 test cases: 36 succeeded in 00:00:00.777 =================
