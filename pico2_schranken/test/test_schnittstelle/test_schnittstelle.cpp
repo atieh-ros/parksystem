@@ -112,7 +112,7 @@ static void eingefahren(const char* kz) {
 
 // ---------- JSON-Hilfsmodul ----------
 
-void test_json_lesen_gueltig_und_typen() {
+void test_J01_json_lesen_gueltig_und_typen() {
   JsonObjekt o;
   TEST_ASSERT_TRUE(json::lesen(" {\"a\":\"Text\", \"b\":42, \"c\":true, \"d\":false, \"e\":null, \"f\":-1} ", o));
   std::string t;
@@ -131,7 +131,7 @@ void test_json_lesen_gueltig_und_typen() {
       " (Wahrheitswert), e=null, {} gültig; 42 als Text und \"Text\" als Wahrheitswert abgelehnt");
 }
 
-void test_json_lesen_ungueltig() {
+void test_J02_json_lesen_ungueltig() {
   JsonObjekt o;
   const char* falsch[] = {"",           "status=bezahlt",     "{",           "{\"a\":1",       "{\"a\":1,}",
                           "{a:1}",      "{\"a\":01}",         "{\"a\":1.5}", "{\"a\":[1]}",    "{\"a\":{\"b\":1}}",
@@ -144,7 +144,7 @@ void test_json_lesen_ungueltig() {
   ist(std::to_string(abgelehnt) + " von 15 ungültigen Eingaben abgelehnt");
 }
 
-void test_json_text_escape_und_umlaute() {
+void test_J03_json_text_escape_und_umlaute() {
   TEST_ASSERT_EQUAL_STRING("\"ZH 123\"", json::text("ZH 123").c_str());
   TEST_ASSERT_EQUAL_STRING("\"a\\\"b\\\\c\\n\"", json::text("a\"b\\c\n").c_str());
   JsonObjekt o;
@@ -444,11 +444,35 @@ void test_C25_reset_nur_bei_bestaetigung_erfolgreich() {
   ist(text);
 }
 
+void test_C26_abgelehnte_einfahrt_blockiert_andere_nicht() {
+  // Kasse lehnt die Einfahrt von SO 1001 immer ab (400), SO 1002 nimmt sie an (F-007)
+  http->ablehnenWennBodyEnthaelt = "SO 1001";
+  TEST_ASSERT_TRUE(parkhaus->einfahrt("SO 1001").geoeffnet);
+  TEST_ASSERT_TRUE(parkhaus->einfahrt("SO 1002").geoeffnet);
+  for (int i = 0; i < 4; i++) {
+    parkhaus->aktualisieren();
+    uhr->vorspulenMs(Parkhaus::SYNC_INTERVALL_MS);
+  }
+  TEST_ASSERT_FALSE(parkhaus->offene()[0].sync);  // SO 1001 weiterhin nicht übermittelt
+  TEST_ASSERT_TRUE(parkhaus->offene()[1].sync);   // SO 1002 trotzdem übermittelt
+  std::string reihenfolge;
+  for (const HttpMock::Anfrage& a : http->anfragen) {
+    if (a.pfad.find("/api/einfahrt") == 0) {
+      JsonObjekt b;
+      std::string kz;
+      json::lesen(a.body, b);
+      b.text("kennzeichen", kz);
+      reihenfolge += (reihenfolge.empty() ? "" : ", ") + kz;
+    }
+  }
+  ist("POST /api/einfahrt nacheinander für: " + reihenfolge + "; SO 1001 übermittelt=nein, SO 1002 übermittelt=ja");
+}
+
 int main() {
   UNITY_BEGIN();
-  RUN_TEST(test_json_lesen_gueltig_und_typen);
-  RUN_TEST(test_json_lesen_ungueltig);
-  RUN_TEST(test_json_text_escape_und_umlaute);
+  RUN_TEST(test_J01_json_lesen_gueltig_und_typen);
+  RUN_TEST(test_J02_json_lesen_ungueltig);
+  RUN_TEST(test_J03_json_text_escape_und_umlaute);
   RUN_TEST(test_C01_antwort_bezahlt);
   RUN_TEST(test_C02_antwort_offen_und_abgelaufen);
   RUN_TEST(test_C03_404_kennzeichen_unbekannt);
@@ -474,5 +498,6 @@ int main() {
   RUN_TEST(test_C23_bezahlt_aber_schranke_nicht_bestaetigt_bleibt_offen);
   RUN_TEST(test_C24_ausfahrt_meldung_laut_spezifikation_auch_ohne_antwort);
   RUN_TEST(test_C25_reset_nur_bei_bestaetigung_erfolgreich);
+  RUN_TEST(test_C26_abgelehnte_einfahrt_blockiert_andere_nicht);
   return UNITY_END();
 }

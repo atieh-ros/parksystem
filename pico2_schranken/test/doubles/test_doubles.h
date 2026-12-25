@@ -138,11 +138,17 @@ class HttpStub : public HttpVerbindung {
 
   void antwort(const std::string& endpunkt, int code, const std::string& body) { antworten[endpunkt] = {code, body}; }
 
+  // Optional: POST-Anfragen, deren Body diesen Text enthält, bekommen die Antwort «ablehnung»
+  // (z.B. die Kasse lehnt genau eine Einfahrt ab, F-007)
+  std::string ablehnenWennBodyEnthaelt;
+  HttpErgebnis ablehnung = {400, "{\"fehler\":\"parameter\",\"feld\":\"kennzeichen\",\"meldung\":\"x\"}"};
+
   HttpErgebnis get(const std::string& pfad) override { return antwortFuer(pfad); }
-  HttpErgebnis post(const std::string& pfad, const std::string&) override { return antwortFuer(pfad); }
+  HttpErgebnis post(const std::string& pfad, const std::string& body) override { return antwortFuer(pfad, body); }
 
  protected:
-  HttpErgebnis antwortFuer(const std::string& pfad) {
+  HttpErgebnis antwortFuer(const std::string& pfad, const std::string& body = "") {
+    if (!ablehnenWennBodyEnthaelt.empty() && body.find(ablehnenWennBodyEnthaelt) != std::string::npos) return ablehnung;
     std::string ohneQuery = pfad.substr(0, pfad.find('?'));
     auto it = antworten.find(ohneQuery);
     return it == antworten.end() ? standard : it->second;
@@ -167,7 +173,7 @@ class HttpMock : public HttpStub {
   }
   HttpErgebnis post(const std::string& pfad, const std::string& body) override {
     anfragen.push_back({"POST", pfad, body});
-    return antwortFuer(pfad);
+    return antwortFuer(pfad, body);
   }
   int anzahl(const std::string& methode, const std::string& endpunkt) const {
     int n = 0;

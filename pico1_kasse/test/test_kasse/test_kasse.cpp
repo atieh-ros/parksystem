@@ -242,6 +242,20 @@ void test_ausfahrtsschranke_oeffnet_und_schliesst_nach_5_sekunden() {
   TEST_ASSERT_FALSE(k.schrankeOffen());
 }
 
+
+// F-006 (A07-01): Pico 2 liefert eine schon gespeicherte Einfahrt nach -> Zahlung bleibt
+void test_F006_gleiche_einfahrt_nochmals_behaelt_zahlung() {
+  uint32_t einfahrt = uhr->jetzt();
+  kasse->einfahrtMelden("ZH 123456", einfahrt);
+  uhr->vorspulen(10 * MIN);
+  TEST_ASSERT_TRUE(kasse->bezahlen("ZH 123456", 150, "Karte (simuliert)") == Zahlung::Ok);
+  TEST_ASSERT_TRUE(kasse->einfahrtMelden("ZH 123456", einfahrt));  // gleiche Einfahrtszeit
+  TEST_ASSERT_TRUE(kasse->status("ZH 123456") == Status::Bezahlt);
+  TEST_ASSERT_EQUAL_INT32(150, kasse->finde("ZH 123456")->bezahltRappen);
+  TEST_ASSERT_TRUE(kasse->einfahrtMelden("ZH 123456", einfahrt + 60));  // neue Einfahrt
+  TEST_ASSERT_TRUE(kasse->status("ZH 123456") == Status::Offen);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_tarif_angebrochene_viertelstunden);
@@ -266,5 +280,6 @@ int main(int, char**) {
   RUN_TEST(test_reset_loescht_alle_parkvorgaenge);
   RUN_TEST(test_hoechstens_30_parkvorgaenge_aeltester_faellt_weg);
   RUN_TEST(test_ausfahrtsschranke_oeffnet_und_schliesst_nach_5_sekunden);
+  RUN_TEST(test_F006_gleiche_einfahrt_nochmals_behaelt_zahlung);
   return UNITY_END();
 }

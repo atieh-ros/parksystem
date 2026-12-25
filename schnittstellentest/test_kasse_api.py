@@ -82,7 +82,7 @@ def test_S04_ausfahrt_melden(api):
     api.einfahrt(KZ)
     r = api.ausfahrt(KZ)
     assert r.status_code == 200 and body(r)["ok"] is True
-    assert api.status(KZ).status_code == 404
+    pruefe_fehler(api.status(KZ), 404, "kennzeichen_unbekannt")
 
 
 def test_S05_reset(api):
@@ -238,6 +238,10 @@ def test_S16_sonderzeichen_und_umlaute(api):
         r = api.einfahrt(falsch)
         if r.status_code != 400:
             fehler.append(f"{falsch!r} -> {r.status_code}")
+        else:
+            b = body(r)
+            if b.get("fehler") != "parameter" or b.get("feld") != "kennzeichen":
+                fehler.append(f"{falsch!r} -> 400 aber fehler={b.get('fehler')!r}, feld={b.get('feld')!r}")
     assert not fehler, "angenommen statt 400: " + ", ".join(fehler)
 
 
@@ -360,7 +364,7 @@ def test_S24_erneute_einfahrt_ueberschreibt(api):
     Bezug: 2.4 POST /api/einfahrt (bekanntes Kennzeichen = neuer Parkvorgang)
     Vorbedingung: ZH 123456 vor 10 Min. eingefahren und bezahlt (CHF 1.50)
     Testdaten: Einfahrt ZH 123456 mit Einfahrtszeit vor 50 Min.
-    Erwartet: 200; status "offen", Zahlung gelöscht (bezahltUm 0, rappen 0), Kassenseite verlangt CHF 6.00 (neue Einfahrtszeit)"""
+    Erwartet: 200; status "offen", Zahlung gelöscht (bezahltUm 0, rappen 0), Kassenseite verlangt CHF 6.00 (neue Einfahrtszeit = neuer Parkvorgang)"""
     api.einfahrt(KZ, einfahrt=int(time.time()) - 600)
     api.bezahlen(KZ)
     assert api.einfahrt(KZ, einfahrt=int(time.time()) - 3000).status_code == 200
@@ -471,15 +475,19 @@ def test_S31_gleichzeitige_anfragen(api):
     Bezug: 2.4 GET /api/status, US 3
     Vorbedingung: ZH 123456 eingefahren
     Testdaten: 4 Threads × 10 × kz=ZH 123456
-    Erwartet: alle 40 Anfragen mit 200 beantwortet (evtl. langsamer), keine geht verloren"""
+    Erwartet: alle 40 Anfragen mit 200 beantwortet, keine langsamer als 2 s (Timeout von Pico 2), keine geht verloren"""
     api.einfahrt(KZ)
     ergebnisse, fehler = [], []
+
+    zeiten = []
 
     def client():
         s = requests.Session()
         for _ in range(10):
             try:
+                start = time.monotonic()
                 r = s.get(api.url + "/api/status", params=api.params(kz=KZ), timeout=5)
+                zeiten.append(time.monotonic() - start)
                 ergebnisse.append(r.status_code)
             except requests.RequestException as e:
                 fehler.append(e.__class__.__name__)
@@ -493,8 +501,10 @@ def test_S31_gleichzeitige_anfragen(api):
     dauer = time.monotonic() - start
     ok = ergebnisse.count(200)
     ohne = f"{len(fehler)} ohne Antwort ({', '.join(sorted(set(fehler)))})" if fehler else "alle beantwortet"
-    api.ist = f"{ok}/40 mit 200, {ohne}, Dauer {dauer:.1f} s"
+    langsamste = max(zeiten) if zeiten else 0
+    api.ist = f"{ok}/40 mit 200, {ohne}, langsamste Antwort {langsamste * 1000:.0f} ms, Dauer gesamt {dauer:.1f} s"
     assert ok == 40, api.ist
+    assert langsamste < 2.0, api.ist
 
 
 def test_S32_anfrage_waehrend_bezahlung(api):
@@ -564,3 +574,17 @@ def test_S34_schranke_falsche_methode(api):
         r = api.anfrage(methode, "/api/schranke", params=api.params())
         pruefe_fehler(r, 405, "methode")
         assert r.headers.get("Allow") == "POST", f"{methode}: Allow={r.headers.get('Allow')!r}"
+
+
+def test_S35_gleiche_einfahrt_nach_zahlung(api):
+    """Dieselbe Einfahrt (gleiches Kennzeichen, gleiche Einfahrtszeit) nach der Zahlung noch einmal
+    Bezug: 2.4 POST /api/einfahrt, US 1, US 2 (F-006)
+    Vorbedingung: ZH 123456 vor 10 Min. eingefahren und bezahlt (CHF 1.50)
+    Testdaten: Einfahrt ZH 123456 mit derselben Einfahrtszeit wie beim ersten Mal (Nachlieferung von Pico 2)
+    Erwartet: 200; Zahlung bleibt: status "bezahlt", rappen 150"""
+    einfahrt = int(time.time()) - 600
+    api.einfahrt(KZ, einfahrt=einfahrt)
+    api.bezahlen(KZ)
+    assert api.einfahrt(KZ, einfahrt=einfahrt).status_code == 200
+    b = body(api.status(KZ))
+    assert b["status"] == "bezahlt" and b["rappen"] == 150, f"status={b['status']}, rappen={b['rappen']}"
