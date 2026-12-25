@@ -37,7 +37,7 @@
 const char* WLAN_SSID = "Parksystem-TEST";
 const char* WLAN_PASSWORT = "parken2026";
 const char* API_KEY = "m450-parksystem";
-const char* FIRMWARE_VERSION = "1.3.0";
+const char* FIRMWARE_VERSION = "1.3.1";
 const int KAPAZITAET = 5;
 const char* ADMIN_BENUTZER = "betreiber1";
 const char* ADMIN_PASSWORT = "Park2026!";
@@ -551,6 +551,12 @@ void apiSetTime() {
 
 // Pico 1 meldet sich: IP merken und Uhrzeit abgleichen
 void apiHello() {
+  if (server.method() != HTTP_GET) {
+    server.sendHeader("Allow", "GET");
+    server.send(405, "application/json; charset=utf-8",
+                "{\"fehler\":\"methode\",\"meldung\":\"Erlaubt ist nur GET\"}");
+    return;
+  }
   if (server.arg("key") != API_KEY) {
     server.send(403, "application/json; charset=utf-8",
                 "{\"fehler\":\"key\",\"meldung\":\"API-Key fehlt oder ist falsch\"}");

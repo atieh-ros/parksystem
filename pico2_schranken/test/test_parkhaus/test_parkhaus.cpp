@@ -46,6 +46,7 @@ static void fuelle(int anzahl) {
 void test_kennzeichen_wird_normalisiert() {
   TEST_ASSERT_EQUAL_STRING("ZH 123456", normalisiereKennzeichen("  zh   123456 ").c_str());
   TEST_ASSERT_EQUAL_STRING("SG-ÄÖ 42", normalisiereKennzeichen("sg-ÄÖ 42").c_str());
+  TEST_ASSERT_EQUAL_STRING("SG-ÄÖÜ 1", normalisiereKennzeichen("sg-äöü 1").c_str());  // F-004
 }
 
 void test_kennzeichen_gueltig_und_ungueltig() {
@@ -57,6 +58,14 @@ void test_kennzeichen_gueltig_und_ungueltig() {
   TEST_ASSERT_FALSE(kennzeichenGueltig("ZH"));       // keine Ziffer
   TEST_ASSERT_FALSE(kennzeichenGueltig("123456"));   // kein Buchstabe
   TEST_ASSERT_FALSE(kennzeichenGueltig("ZH 12345678901234"));  // 17 Zeichen
+  // F-004: Länge in Zeichen, nur Ä, Ö, Ü ausserhalb von ASCII
+  TEST_ASSERT_TRUE(kennzeichenGueltig("ZH-ÄÖÜ 123456789"));    // 16 Zeichen, 19 Bytes
+  TEST_ASSERT_FALSE(kennzeichenGueltig("ZH-ÄÖÜ 1234567890"));  // 17 Zeichen
+  TEST_ASSERT_FALSE(kennzeichenGueltig("ZH 1€"));
+  TEST_ASSERT_FALSE(kennzeichenGueltig("ZH 1😀"));
+  TEST_ASSERT_FALSE(kennzeichenGueltig("ZH é1"));
+  TEST_ASSERT_FALSE(kennzeichenGueltig("ZH ß1"));
+  TEST_ASSERT_FALSE(kennzeichenGueltig("1€"));
 }
 
 // ---------- Einfahrt (US 1, US 4) ----------

@@ -189,6 +189,17 @@ void test_einfahrt_umlaute_und_escape() {
   TEST_ASSERT_EQUAL_STRING("SG-ÄÖ 42", text(o, "kennzeichen").c_str());
 }
 
+void test_F004_kennzeichen_nur_erlaubte_zeichen_und_kleine_umlaute() {
+  const char* falsch[] = {"ZH 1€", "ZH 1😀", "ZH é1", "ZH ß1", "1€"};
+  for (const char* kz : falsch) {
+    std::string b = std::string("{\"kennzeichen\":\"") + kz + "\",\"einfahrt\":1794200000}";
+    TEST_ASSERT_EQUAL_INT_MESSAGE(400, post("/api/einfahrt", b.c_str()).code, kz);
+  }
+  TEST_ASSERT_EQUAL_INT(200, post("/api/einfahrt", "{\"kennzeichen\":\"sg-ü 1\",\"einfahrt\":1794200000}").code);
+  TEST_ASSERT_EQUAL_INT(200, get("/api/status", "SG-Ü 1").code);
+  TEST_ASSERT_EQUAL_INT(200, post("/api/einfahrt", "{\"kennzeichen\":\"ZH-ÄÖÜ 123456789\",\"einfahrt\":1794200000}").code);
+}
+
 void test_ausfahrt_reset_schranke() {
   einfahrt("ZH 123456");
   TEST_ASSERT_EQUAL_INT(200, post("/api/ausfahrt", "{\"kennzeichen\":\"ZH 123456\"}").code);
@@ -216,6 +227,7 @@ int main() {
   RUN_TEST(test_einfahrt_ungueltiges_json_und_felder_400);
   RUN_TEST(test_einfahrt_zu_grosser_body_413);
   RUN_TEST(test_einfahrt_umlaute_und_escape);
+  RUN_TEST(test_F004_kennzeichen_nur_erlaubte_zeichen_und_kleine_umlaute);
   RUN_TEST(test_ausfahrt_reset_schranke);
   return UNITY_END();
 }
