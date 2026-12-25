@@ -106,6 +106,8 @@ class KassenApi:
         eingabe = ""
         if isinstance(gesendet, dict) and gesendet:
             eingabe = " [" + wert_text(gesendet, formular) + "]"
+        elif methode == "POST" and not gesendet:
+            eingabe = " [kein Body]"
         elif isinstance(gesendet, (bytes, str)) and gesendet:
             eingabe = f" [Body {len(gesendet)} Bytes]" if len(gesendet) > 60 else f" [Body {gesendet!r}]"
         self.log.append(f"{methode} {anzeige}{eingabe} → {r.status_code}{kurz}")
