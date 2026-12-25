@@ -2,6 +2,8 @@
 
 Intelligentes Parksystem mit (simulierter) Kennzeichenerkennung auf zwei Raspberry Pi Pico W, programmiert mit Arduino.
 
+> **Branch `schnittstellen` (Auftrag A07-01):** Die Schnittstelle zwischen den Picos ist genau spezifiziert, auf JSON umgestellt und wird von beiden Seiten getestet: die Kasse als Black Box über HTTP (Ordner [`schnittstellentest/`](schnittstellentest/), pytest), die Schranke mit Test Doubles für die HTTP-Verbindung (`test_schnittstelle`). Spezifikation, Testfälle und Testprotokoll stehen im Dokument [docs/Schnittstellen_testen_Parksystem.pdf](docs/). Firmware 1.3.0 auf beiden Picos (die beiden Picos müssen dieselbe Version haben).
+>
 > **Branch `refactoring` (Auftrag A04-05):** Code-Review und Refactoring auf Basis von `testdoubles`. Die Findings stehen in [REVIEW.md](REVIEW.md). Das Verhalten der Applikation ist unverändert (Firmware 1.2.1).
 >
 > **Branch `testdoubles` (Auftrag A02-01):** Die Logik ist von der Hardware getrennt und wird mit Test Doubles automatisch auf dem PC getestet, ohne Pico, Servo und WLAN. Die Firmware (Version 1.2.0) läuft weiterhin auf beiden Picos. Grundlage sind die Umsetzung aus A01-03 (Firmware 1.1.0 auf `main`) und das [Testkonzept](docs/Testkonzept_Parksystem_v1.1.pdf).
@@ -29,7 +31,7 @@ pio test -e native
 
 In VS Code geht es auch über die PlatformIO-Leiste: *Project Tasks → native → Advanced → Test*.
 
-Ergebnis bei uns: **Pico 2: 25 Tests, Pico 1: 22 Tests, alle bestanden.**
+Ergebnis bei uns: **Pico 2: 51 Tests, Pico 1: 33 Tests, alle bestanden** (seit A07-01 inkl. Schnittstellentests).
 
 Die Firmware für den Pico wird wie bisher gebaut (`pio run -e pico -t upload` oder Arduino IDE). Die Tests werden dabei nicht mitkompiliert.
 
@@ -279,16 +281,18 @@ Der serielle Monitor (115200 Baud) zeigt bei beiden Picos, was passiert (Einfahr
 
 ## Schnittstelle Pico 1 ↔ Pico 2
 
-Alle Anfragen sind einfache HTTP-GET-Anfragen mit dem gemeinsamen Schlüssel `key`. Pico 2 schickt bei jeder Anfrage seine Uhrzeit (`t`, `tz`) mit.
+Seit Firmware 1.3.0 antworten beide Seiten mit JSON (`Content-Type: application/json; charset=utf-8`). Jede Anfrage braucht den gemeinsamen Schlüssel `key` als Query-Parameter. Pico 2 schickt bei jeder Anfrage seine Uhrzeit (`t`, `tz`) mit. Die vollständige Spezifikation mit allen Feldern, Fehlercodes und Beispielen steht im Dokument zu A07-01.
 
-| Richtung | Anfrage | Antwort |
+| Richtung | Anfrage | Antwort bei Erfolg (200) |
 |---|---|---|
-| Pico 1 → Pico 2 | `/api/hello?t=..&tz=..&ok=..` | `ok=1`, `t=..`, `tz=..` (Uhrzeit von Pico 2) |
-| Pico 2 → Pico 1 | `/api/einfahrt?kz=..&einfahrt=..` | `ok` |
-| Pico 2 → Pico 1 | `/api/status?kz=..` | `status=bezahlt` / `offen` / `abgelaufen` / `unbekannt`, `bezahlt=..`, `rappen=..` |
-| Pico 2 → Pico 1 | `/api/ausfahrt?kz=..` | `ok` |
-| Pico 2 → Pico 1 | `/api/reset` | `ok` |
-| Pico 2 → Pico 1 | `/api/schranke` (Ausfahrtsschranke öffnen) | `ok` |
+| Pico 1 → Pico 2 | `GET /api/hello?t=..&tz=..&ok=..` | `{"ok":true,"uhrGueltig":true,"t":..,"tz":..}` |
+| Pico 2 → Pico 1 | `GET /api/status?kz=..` | `{"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":..,"rappen":450}` |
+| Pico 2 → Pico 1 | `POST /api/einfahrt` mit `{"kennzeichen":..,"einfahrt":..}` | `{"ok":true,"kennzeichen":..}` |
+| Pico 2 → Pico 1 | `POST /api/ausfahrt` mit `{"kennzeichen":..}` | `{"ok":true,"kennzeichen":..}` |
+| Pico 2 → Pico 1 | `POST /api/reset` | `{"ok":true}` |
+| Pico 2 → Pico 1 | `POST /api/schranke` (Ausfahrtsschranke öffnen) | `{"ok":true,"offen":true}` |
+
+Fehler: 400 (Parameter oder JSON ungültig), 403 (Key falsch), 404 (Kennzeichen unbekannt bzw. Pfad unbekannt), 405 (falsche Methode), 413 (Body zu gross), immer als `{"fehler":"..","meldung":".."}`. Die Schranke öffnet nur bei 200 mit `"bezahlt":true`, in allen anderen Fällen bleibt sie zu.
 
 Kann eine Einfahrt nicht sofort an Pico 1 gemeldet werden (z.B. WLAN-Unterbruch), liefert Pico 2 sie automatisch nach. Im Admin-Panel steht pro Parkvorgang, ob er schon übermittelt wurde.
 
@@ -301,26 +305,29 @@ parksystem/
 ├── pico1_kasse/
 │   ├── pico1_kasse.ino          Weboberfläche Kasse, WLAN, Verdrahtung der Objekte
 │   ├── platformio.ini           env:pico (Firmware) und env:native (Tests)
-│   ├── src/logik/               Kassenlogik, tarif.h, kennzeichen.h, Schnittstellen
+│   ├── src/logik/               Kassenlogik, KassenApi, json.h, tarif.h, kennzeichen.h, Schnittstellen
 │   ├── src/adapter/             ServoSchranke, PicoUhr, FlashSpeicher
 │   └── test/
 │       ├── doubles/             FakeUhr, FakeSpeicher, SchrankeMock, SchrankeDummy
-│       └── test_kasse/          22 Tests
+│       ├── test_kasse/          22 Tests
+│       └── test_api/            11 Tests der Schnittstelle (Server-Seite)
 ├── pico2_schranken/
 │   ├── pico2_schranken.ino      Kamera-Simulation, Anzeige, Admin-Panel, Verdrahtung der Objekte
 │   ├── platformio.ini           env:pico (Firmware) und env:native (Tests)
-│   ├── src/logik/               Parkhaus, GesteuerteSchranke, kennzeichen.h, Schnittstellen
-│   ├── src/adapter/             ServoSchranke, HttpKasse, KassenSchranke, PicoUhr, FlashSpeicher, FlashLogbuch
+│   ├── src/logik/               Parkhaus, GesteuerteSchranke, KassenClient, KassenSchranke, json.h, kennzeichen.h, Schnittstellen
+│   ├── src/adapter/             ServoSchranke, PicoHttp, PicoUhr, FlashSpeicher, FlashLogbuch
 │   └── test/
-│       ├── doubles/             SchrankeMock, KasseStub, KasseMock, KasseDummy, FakeUhr, FakeSpeicher, LogbuchMock
-│       └── test_parkhaus/       25 Tests
+│       ├── doubles/             SchrankeMock, KasseStub, KasseMock, KasseDummy, HttpStub, HttpMock, FakeUhr, FakeSpeicher, LogbuchMock
+│       ├── test_parkhaus/       25 Tests
+│       └── test_schnittstelle/  26 Tests der Schnittstelle (Client-Seite)
+├── schnittstellentest/          Black-Box-Tests der Kasse über HTTP (pytest + requests, A07-01)
 └── docs/
     ├── Testkonzept_Parksystem_v1.1.pdf
     ├── Testprotokoll_Parksystem.pdf   Testlauf, Fehlerberichte, Retest (A01-04)
     └── aufbau.jpeg
 ```
 
-`kennzeichen.h` gibt es in beiden Sketches, weil die Arduino IDE nur Dateien im eigenen Sketch-Ordner kompiliert. Die beiden Dateien sind identisch.
+`kennzeichen.h` und `json.h` gibt es in beiden Sketches, weil die Arduino IDE nur Dateien im eigenen Sketch-Ordner kompiliert. Die Dateien sind jeweils identisch.
 
 ## Manuelle Tests
 
