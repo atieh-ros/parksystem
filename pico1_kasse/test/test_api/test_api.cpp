@@ -200,6 +200,16 @@ void test_F004_kennzeichen_nur_erlaubte_zeichen_und_kleine_umlaute() {
   TEST_ASSERT_EQUAL_INT(200, post("/api/einfahrt", "{\"kennzeichen\":\"ZH-ÄÖÜ 123456789\",\"einfahrt\":1794200000}").code);
 }
 
+void test_grosse_zahlen_bei_einfahrt() {
+  // 2.2: höchstens 15 Ziffern, sonst ungültiges JSON; 4294967296 ist gültiges JSON, aber ausserhalb des Bereichs
+  ApiAntwort r = post("/api/einfahrt", "{\"kennzeichen\":\"ZH 1\",\"einfahrt\":1234567890123456}");
+  TEST_ASSERT_EQUAL_INT(400, r.code);
+  TEST_ASSERT_EQUAL_STRING("json", text(lies(r), "fehler").c_str());
+  r = post("/api/einfahrt", "{\"kennzeichen\":\"ZH 1\",\"einfahrt\":4294967296}");
+  TEST_ASSERT_EQUAL_INT(400, r.code);
+  TEST_ASSERT_EQUAL_STRING("parameter", text(lies(r), "fehler").c_str());
+}
+
 void test_ausfahrt_reset_schranke() {
   einfahrt("ZH 123456");
   TEST_ASSERT_EQUAL_INT(200, post("/api/ausfahrt", "{\"kennzeichen\":\"ZH 123456\"}").code);
@@ -228,6 +238,7 @@ int main() {
   RUN_TEST(test_einfahrt_zu_grosser_body_413);
   RUN_TEST(test_einfahrt_umlaute_und_escape);
   RUN_TEST(test_F004_kennzeichen_nur_erlaubte_zeichen_und_kleine_umlaute);
+  RUN_TEST(test_grosse_zahlen_bei_einfahrt);
   RUN_TEST(test_ausfahrt_reset_schranke);
   return UNITY_END();
 }

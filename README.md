@@ -31,7 +31,7 @@ pio test -e native
 
 In VS Code geht es auch über die PlatformIO-Leiste: *Project Tasks → native → Advanced → Test*.
 
-Ergebnis bei uns: **Pico 2: 53 Tests, Pico 1: 34 Tests, alle bestanden** (seit A07-01 inkl. Schnittstellentests).
+Ergebnis bei uns: **Pico 2: 55 Tests, Pico 1: 36 Tests, alle bestanden** (seit A07-01 inkl. Schnittstellentests).
 
 Die Firmware für den Pico wird wie bisher gebaut (`pio run -e pico -t upload` oder Arduino IDE). Die Tests werden dabei nicht mitkompiliert.
 
@@ -53,7 +53,7 @@ Die Logik ruft keine Hardware-Funktion mehr direkt auf (`Servo.write()`, `millis
 
 ```cpp
 // pico2_schranken.ino (produktiv)
-Parkhaus parkhaus(servoEinfahrt, kassenSchranke, httpKasse, picoUhr, flashSpeicher, flashLogbuch, 5);
+Parkhaus parkhaus(servoEinfahrt, kassenSchranke, kasse /* KassenClient */, picoUhr, flashSpeicher, flashLogbuch, 5);
 
 // test_parkhaus.cpp (Test)
 Parkhaus parkhaus(schrankeMock, schrankeMock2, kasseStub, fakeUhr, fakeSpeicher, logbuchMock, 5);
@@ -309,8 +309,8 @@ parksystem/
 │   ├── src/adapter/             ServoSchranke, PicoUhr, FlashSpeicher
 │   └── test/
 │       ├── doubles/             FakeUhr, FakeSpeicher, SchrankeMock, SchrankeDummy
-│       ├── test_kasse/          22 Tests
-│       └── test_api/            12 Tests der Schnittstelle (Server-Seite)
+│       ├── test_kasse/          23 Tests
+│       └── test_api/            13 Tests der Schnittstelle (Server-Seite)
 ├── pico2_schranken/
 │   ├── pico2_schranken.ino      Kamera-Simulation, Anzeige, Admin-Panel, Verdrahtung der Objekte
 │   ├── platformio.ini           env:pico (Firmware) und env:native (Tests)
@@ -319,7 +319,7 @@ parksystem/
 │   └── test/
 │       ├── doubles/             SchrankeMock, KasseStub, KasseMock, KasseDummy, HttpStub, HttpMock, FakeUhr, FakeSpeicher, LogbuchMock
 │       ├── test_parkhaus/       25 Tests
-│       └── test_schnittstelle/  28 Tests der Schnittstelle (Client-Seite)
+│       └── test_schnittstelle/  30 Tests der Schnittstelle (Client-Seite)
 ├── schnittstellentest/          Black-Box-Tests der Kasse über HTTP (pytest + requests, A07-01)
 └── docs/
     ├── Testkonzept_Parksystem_v1.1.pdf

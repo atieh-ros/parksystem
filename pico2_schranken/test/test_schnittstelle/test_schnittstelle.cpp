@@ -468,6 +468,22 @@ void test_C26_abgelehnte_einfahrt_blockiert_andere_nicht() {
   ist("POST /api/einfahrt nacheinander für: " + reihenfolge + "; SO 1001 übermittelt=nein, SO 1002 übermittelt=ja");
 }
 
+void test_C27_http_antwort_verlaengert_erreichbarkeit() {
+  // 2.5: Auch eine HTTP-Antwort von Pico 1 (hier ein Fehlercode) startet die 15 s neu, nicht nur hello
+  eingefahren("ZH 123456");                       // Antwort auf POST /api/einfahrt bei 0 ms
+  uhr->vorspulenMs(10000);
+  http->antwort("/api/status", 500, "");
+  ausfahren("ZH 123456");                         // Antwort 500 bei 10 s
+  uhr->vorspulenMs(10000);                        // 20 s nach dem letzten hello, 10 s nach der letzten Antwort
+  bool erreichbar20 = client->erreichbar();
+  TEST_ASSERT_TRUE(erreichbar20);
+  uhr->vorspulenMs(5000);                         // 15 s nach der letzten Antwort
+  bool erreichbar25 = client->erreichbar();
+  TEST_ASSERT_FALSE(erreichbar25);
+  ist(std::string("letzte Antwort bei 10 s: erreichbar bei 20 s = ") + (erreichbar20 ? "ja" : "nein") +
+      ", bei 25 s = " + (erreichbar25 ? "ja" : "nein"));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_J01_json_lesen_gueltig_und_typen);
@@ -499,5 +515,6 @@ int main() {
   RUN_TEST(test_C24_ausfahrt_meldung_laut_spezifikation_auch_ohne_antwort);
   RUN_TEST(test_C25_reset_nur_bei_bestaetigung_erfolgreich);
   RUN_TEST(test_C26_abgelehnte_einfahrt_blockiert_andere_nicht);
+  RUN_TEST(test_C27_http_antwort_verlaengert_erreichbarkeit);
   return UNITY_END();
 }

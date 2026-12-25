@@ -360,8 +360,8 @@ def test_S23_alle_fehlerarten_einheitlich(api):
 
 
 def test_S24_erneute_einfahrt_ueberschreibt(api):
-    """Dieselbe Einfahrt nach der Zahlung noch einmal melden
-    Bezug: 2.4 POST /api/einfahrt (bekanntes Kennzeichen = neuer Parkvorgang)
+    """Neue Einfahrt (gleiches Kennzeichen, andere Einfahrtszeit) nach der Zahlung
+    Bezug: 2.4 POST /api/einfahrt (bekanntes Kennzeichen mit anderer Einfahrtszeit = neuer Parkvorgang)
     Vorbedingung: ZH 123456 vor 10 Min. eingefahren und bezahlt (CHF 1.50)
     Testdaten: Einfahrt ZH 123456 mit Einfahrtszeit vor 50 Min.
     Erwartet: 200; status "offen", Zahlung gelöscht (bezahltUm 0, rappen 0), Kassenseite verlangt CHF 6.00 (neue Einfahrtszeit = neuer Parkvorgang)"""
