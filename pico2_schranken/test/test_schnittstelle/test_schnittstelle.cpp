@@ -50,8 +50,43 @@ static std::string statusJson(const char* kz, const char* status, bool bezahlt, 
          (bezahlt ? "true" : "false") + ",\"bezahltUm\":" + json::zahl(um) + ",\"rappen\":" + json::zahl(rappen) + "}";
 }
 
+// ---------- Tatsächliches Ergebnis für das Testprotokoll ----------
+// Jeder Test schreibt mit TEST_MESSAGE, was wirklich herausgekommen ist («Ist: ...»).
+// tools: testprotokoll_client.py sammelt diese Zeilen aus der Ausgabe von pio test.
+static const char* name(Bezahlstatus s) {
+  switch (s) {
+    case Bezahlstatus::Bezahlt: return "Bezahlt";
+    case Bezahlstatus::Offen: return "Offen";
+    case Bezahlstatus::Abgelaufen: return "Abgelaufen";
+    case Bezahlstatus::Unbekannt: return "Unbekannt";
+    case Bezahlstatus::NichtErreichbar: return "NichtErreichbar";
+    default: return "Fehler";
+  }
+}
+
+static void ist(const std::string& text) { TEST_MESSAGE(("Ist: " + text).c_str()); }
+
+static std::string kurz(const std::string& body) {
+  return body.size() > 40 ? body.substr(0, 37) + "..." : body;
+}
+
 static Bezahlstatus auswerten(int code, const std::string& body, const char* kz = "ZH 123456") {
-  return statusAuswerten({code, body}, kz).status;
+  Bezahlstatus s = statusAuswerten({code, body}, kz).status;
+  ist(std::to_string(code) + " " + kurz(body) + " -> " + name(s));
+  return s;
+}
+
+static Ergebnis ausfahren(const char* kz) {
+  size_t vorher = http->anfragen.size();
+  Ergebnis r = parkhaus->ausfahrt(kz);
+  std::string anfragen;
+  for (size_t i = vorher; i < http->anfragen.size(); i++) {
+    const std::string& p = http->anfragen[i].pfad;
+    anfragen += (anfragen.empty() ? "" : ", ") + http->anfragen[i].methode + " " + p.substr(0, p.find('?'));
+  }
+  ist(std::string("Ausfahrt ") + (r.geoeffnet ? "geöffnet" : "zu") + " «" + r.meldung + "», Anfragen: " +
+      (anfragen.empty() ? "keine" : anfragen));
+  return r;
 }
 
 // Fahrzeug einfahren lassen und die Einfahrt an die Kasse melden lassen
@@ -108,6 +143,8 @@ void test_C01_antwort_bezahlt() {
   TEST_ASSERT_TRUE(a.status == Bezahlstatus::Bezahlt);
   TEST_ASSERT_EQUAL_UINT32(BEZAHLT_UM, a.bezahltUm);
   TEST_ASSERT_EQUAL_INT32(450, a.rappen);
+  ist(std::string("200 -> ") + name(a.status) + ", bezahltUm " + std::to_string(a.bezahltUm) + ", rappen " +
+      std::to_string(a.rappen));
 }
 
 void test_C02_antwort_offen_und_abgelaufen() {
@@ -147,6 +184,10 @@ void test_C06_feld_fehlt() {
                    Bezahlstatus::Fehler);  // kennzeichen fehlt
   TEST_ASSERT_TRUE(auswerten(200, "{\"kennzeichen\":\"ZH 123456\",\"status\":\"bezahlt\",\"bezahlt\":true,\"rappen\":450}") ==
                    Bezahlstatus::Fehler);  // bezahltUm fehlt
+  TEST_ASSERT_TRUE(auswerten(200, "{\"kennzeichen\":\"ZH 123456\",\"bezahlt\":true,\"bezahltUm\":1794199900,\"rappen\":450}") ==
+                   Bezahlstatus::Fehler);  // status fehlt
+  TEST_ASSERT_TRUE(auswerten(200, "{\"kennzeichen\":\"ZH 123456\",\"status\":\"bezahlt\",\"bezahlt\":true,\"bezahltUm\":1794199900}") ==
+                   Bezahlstatus::Fehler);  // rappen fehlt
 }
 
 void test_C07_falscher_datentyp() {
@@ -185,13 +226,19 @@ void test_C11_keine_antwort_timeout() {
   TEST_ASSERT_TRUE(auswerten(-11, "") == Bezahlstatus::NichtErreichbar);  // Timeout (HTTPC_ERROR_READ_TIMEOUT)
 }
 
+static bool bestaetigt(int code, const std::string& body) {
+  bool ok = bestaetigungAuswerten({code, body});
+  ist(std::to_string(code) + " " + kurz(body) + " -> " + (ok ? "bestätigt" : "nicht bestätigt"));
+  return ok;
+}
+
 void test_C12_bestaetigung_schranke() {
-  TEST_ASSERT_TRUE(bestaetigungAuswerten({200, "{\"ok\":true,\"offen\":true}"}));
-  TEST_ASSERT_FALSE(bestaetigungAuswerten({200, "{\"ok\":false}"}));
-  TEST_ASSERT_FALSE(bestaetigungAuswerten({200, "ok\n"}));  // altes Format 1.2.x
-  TEST_ASSERT_FALSE(bestaetigungAuswerten({200, "{\"ok\":\"true\"}"}));
-  TEST_ASSERT_FALSE(bestaetigungAuswerten({500, "{\"ok\":true}"}));
-  TEST_ASSERT_FALSE(bestaetigungAuswerten({-11, ""}));
+  TEST_ASSERT_TRUE(bestaetigt(200, "{\"ok\":true,\"offen\":true}"));
+  TEST_ASSERT_FALSE(bestaetigt(200, "{\"ok\":false}"));
+  TEST_ASSERT_FALSE(bestaetigt(200, "ok\n"));  // altes Format 1.2.x
+  TEST_ASSERT_FALSE(bestaetigt(200, "{\"ok\":\"true\"}"));
+  TEST_ASSERT_FALSE(bestaetigt(500, "{\"ok\":true}"));
+  TEST_ASSERT_FALSE(bestaetigt(-11, ""));
 }
 
 // ---------- Anfragen von Pico 2 entsprechen der Spezifikation (2.4, 2.5) ----------
@@ -203,6 +250,7 @@ void test_C13_status_anfrage_laut_spezifikation() {
   TEST_ASSERT_EQUAL_STRING("GET", http->anfragen[0].methode.c_str());
   // Leerzeichen und Umlaute URL-kodiert (UTF-8), Key als Query-Parameter
   TEST_ASSERT_EQUAL_STRING("/api/status?kz=SG-%C3%9C%201&key=m450-parksystem", http->anfragen[0].pfad.c_str());
+  ist(http->anfragen[0].methode + " " + http->anfragen[0].pfad);
 }
 
 void test_C14_einfahrt_anfrage_mit_json_body() {
@@ -217,6 +265,7 @@ void test_C14_einfahrt_anfrage_mit_json_body() {
   TEST_ASSERT_EQUAL_STRING("ZH \"1\"", kz.c_str());
   TEST_ASSERT_TRUE(body.zahl("einfahrt", zeit));
   TEST_ASSERT_EQUAL_UINT32(1794200000UL, (uint32_t)zeit);
+  ist(http->anfragen[0].methode + " " + http->anfragen[0].pfad + " Body " + http->anfragen[0].body);
 }
 
 void test_C15_einfahrt_ohne_bestaetigung_wird_spaeter_nachgeliefert() {
@@ -229,6 +278,7 @@ void test_C15_einfahrt_ohne_bestaetigung_wird_spaeter_nachgeliefert() {
   parkhaus->aktualisieren();
   TEST_ASSERT_TRUE(parkhaus->offene()[0].sync);
   TEST_ASSERT_EQUAL_INT(2, http->anzahl("POST", "/api/einfahrt"));
+  ist("1. Meldung 500 -> nicht übermittelt, nach 2 s 2. Meldung 200 -> übermittelt (2 × POST /api/einfahrt)");
 }
 
 // ---------- Verhalten der Schranke (Spezifikation 2.6), echter Parkhaus-Code ----------
@@ -236,7 +286,7 @@ void test_C15_einfahrt_ohne_bestaetigung_wird_spaeter_nachgeliefert() {
 void test_C16_bezahlt_schranke_oeffnet_und_ausfahrt_wird_gemeldet() {
   eingefahren("ZH 123456");
   http->antwort("/api/status", 200, statusJson("ZH 123456", "bezahlt", true, BEZAHLT_UM, 450));
-  Ergebnis r = parkhaus->ausfahrt("ZH 123456");
+  Ergebnis r = ausfahren("ZH 123456");
   TEST_ASSERT_TRUE(r.geoeffnet);
   TEST_ASSERT_EQUAL_INT(1, http->anzahl("POST", "/api/schranke"));
   TEST_ASSERT_EQUAL_INT(1, http->anzahl("POST", "/api/ausfahrt"));
@@ -248,10 +298,15 @@ void test_C16_bezahlt_schranke_oeffnet_und_ausfahrt_wird_gemeldet() {
 void test_C17_nicht_bezahlt_bleibt_zu_ohne_wiederholung() {
   eingefahren("ZH 123456");
   http->antwort("/api/status", 200, statusJson("ZH 123456", "offen", false, 0, 0));
-  Ergebnis r = parkhaus->ausfahrt("ZH 123456");
+  Ergebnis r = ausfahren("ZH 123456");
   TEST_ASSERT_FALSE(r.geoeffnet);
   TEST_ASSERT_EQUAL_STRING(MSG_NICHT_BEZAHLT, r.meldung.c_str());
   TEST_ASSERT_EQUAL_INT(1, http->anzahl("GET", "/api/status"));  // genau eine Anfrage
+  http->antwort("/api/status", 200, statusJson("ZH 123456", "abgelaufen", false, BEZAHLT_UM, 150));
+  r = ausfahren("ZH 123456");
+  TEST_ASSERT_FALSE(r.geoeffnet);
+  TEST_ASSERT_EQUAL_STRING(MSG_NICHT_BEZAHLT, r.meldung.c_str());
+  TEST_ASSERT_EQUAL_INT(2, http->anzahl("GET", "/api/status"));
   TEST_ASSERT_EQUAL_INT(0, http->anzahl("POST", "/api/schranke"));
   TEST_ASSERT_EQUAL_INT(1, (int)parkhaus->offene().size());
 }
@@ -261,7 +316,7 @@ void test_C18_fehlercode_der_kasse_bleibt_zu_mit_systemmeldung() {
   eingefahren("ZH 123456");
   for (int code : codes) {
     http->antwort("/api/status", code, "{\"fehler\":\"x\",\"meldung\":\"x\"}");
-    Ergebnis r = parkhaus->ausfahrt("ZH 123456");
+    Ergebnis r = ausfahren("ZH 123456");
     TEST_ASSERT_FALSE(r.geoeffnet);
     TEST_ASSERT_EQUAL_STRING(MSG_SYSTEM_AUS, r.meldung.c_str());
   }
@@ -275,7 +330,7 @@ void test_C19_ungueltige_antwort_bleibt_zu_mit_systemmeldung() {
                                                                      "\"bezahlt\":\"true\",\"bezahltUm\":1,\"rappen\":1}"};
   for (const char* b : bodies) {
     http->antwort("/api/status", 200, b);
-    Ergebnis r = parkhaus->ausfahrt("ZH 123456");
+    Ergebnis r = ausfahren("ZH 123456");
     TEST_ASSERT_FALSE(r.geoeffnet);
     TEST_ASSERT_EQUAL_STRING(MSG_SYSTEM_AUS, r.meldung.c_str());
   }
@@ -285,18 +340,18 @@ void test_C19_ungueltige_antwort_bleibt_zu_mit_systemmeldung() {
 void test_C20_timeout_bleibt_zu_danach_wieder_normal() {
   eingefahren("ZH 123456");
   http->antwort("/api/status", -11, "");  // Pico 1 antwortet nicht innerhalb von 2 s
-  Ergebnis r = parkhaus->ausfahrt("ZH 123456");
+  Ergebnis r = ausfahren("ZH 123456");
   TEST_ASSERT_FALSE(r.geoeffnet);
   TEST_ASSERT_EQUAL_STRING(MSG_SYSTEM_AUS, r.meldung.c_str());
   // Kasse antwortet wieder: der nächste Versuch klappt
   http->antwort("/api/status", 200, statusJson("ZH 123456", "bezahlt", true, BEZAHLT_UM, 450));
-  TEST_ASSERT_TRUE(parkhaus->ausfahrt("ZH 123456").geoeffnet);
+  TEST_ASSERT_TRUE(ausfahren("ZH 123456").geoeffnet);
 }
 
 void test_C21_pico1_nicht_gemeldet_keine_anfrage() {
   eingefahren("ZH 123456");
   uhr->vorspulenMs(KassenClient::ONLINE_MS);  // seit 15 s kein /api/hello mehr
-  Ergebnis r = parkhaus->ausfahrt("ZH 123456");
+  Ergebnis r = ausfahren("ZH 123456");
   TEST_ASSERT_FALSE(r.geoeffnet);
   TEST_ASSERT_EQUAL_STRING(MSG_SYSTEM_AUS, r.meldung.c_str());
   TEST_ASSERT_EQUAL_INT(0, (int)http->anfragen.size());  // gar nicht erst gefragt
@@ -305,7 +360,7 @@ void test_C21_pico1_nicht_gemeldet_keine_anfrage() {
 void test_C22_kasse_kennt_fahrzeug_nicht_einfahrt_wird_nachgeliefert() {
   eingefahren("ZH 123456");
   http->antwort("/api/status", 404, "{\"fehler\":\"kennzeichen_unbekannt\",\"meldung\":\"x\",\"kennzeichen\":\"ZH 123456\"}");
-  Ergebnis r = parkhaus->ausfahrt("ZH 123456");
+  Ergebnis r = ausfahren("ZH 123456");
   TEST_ASSERT_FALSE(r.geoeffnet);
   TEST_ASSERT_EQUAL_STRING(MSG_NICHT_BEZAHLT, r.meldung.c_str());
   parkhaus->aktualisieren();  // Einfahrt wird mit der ursprünglichen Einfahrtszeit erneut gemeldet
@@ -319,12 +374,44 @@ void test_C23_bezahlt_aber_schranke_nicht_bestaetigt_bleibt_offen() {
   const HttpErgebnis antworten[] = {{500, ""}, {200, "{\"ok\":false}"}, {200, "ok\n"}, {-11, ""}};
   for (const HttpErgebnis& a : antworten) {
     http->antworten["/api/schranke"] = a;
-    Ergebnis r = parkhaus->ausfahrt("ZH 123456");
+    Ergebnis r = ausfahren("ZH 123456");
     TEST_ASSERT_FALSE(r.geoeffnet);
     TEST_ASSERT_EQUAL_STRING(MSG_SYSTEM_AUS, r.meldung.c_str());
   }
   TEST_ASSERT_EQUAL_INT(1, (int)parkhaus->offene().size());  // Parkvorgang bleibt offen (F-003)
   TEST_ASSERT_EQUAL_INT(0, http->anzahl("POST", "/api/ausfahrt"));
+}
+
+void test_C24_ausfahrt_meldung_laut_spezifikation_auch_ohne_antwort() {
+  eingefahren("ZH 123456");
+  http->antwort("/api/status", 200, statusJson("ZH 123456", "bezahlt", true, BEZAHLT_UM, 450));
+  http->antwort("/api/ausfahrt", -11, "");  // Pico 1 bestätigt die Ausfahrt-Meldung nicht
+  Ergebnis r = ausfahren("ZH 123456");
+  TEST_ASSERT_TRUE(r.geoeffnet);  // Schranke ist schon offen, das Ergebnis der Meldung wird ignoriert (2.6)
+  TEST_ASSERT_EQUAL_INT(0, (int)parkhaus->offene().size());
+  const HttpMock::Anfrage& a = http->anfragen.back();
+  TEST_ASSERT_EQUAL_STRING("POST", a.methode.c_str());
+  TEST_ASSERT_EQUAL_STRING("/api/ausfahrt?key=m450-parksystem", a.pfad.c_str());
+  JsonObjekt body;
+  std::string kz;
+  TEST_ASSERT_TRUE(json::lesen(a.body, body));
+  TEST_ASSERT_TRUE(body.text("kennzeichen", kz));
+  TEST_ASSERT_EQUAL_STRING("ZH 123456", kz.c_str());
+  ist(a.methode + " " + a.pfad + " Body " + a.body + ", keine Antwort -> Ausfahrt trotzdem abgeschlossen");
+}
+
+void test_C25_reset_nur_bei_bestaetigung_erfolgreich() {
+  TEST_ASSERT_TRUE(parkhaus->zuruecksetzen("betreiber1"));
+  TEST_ASSERT_EQUAL_STRING("POST", http->anfragen.back().methode.c_str());
+  TEST_ASSERT_EQUAL_STRING("/api/reset?key=m450-parksystem", http->anfragen.back().pfad.c_str());
+  std::string text = "200 {\"ok\":true} -> Reset ok";
+  const HttpErgebnis falsch[] = {{500, ""}, {200, "ok\n"}, {-11, ""}};
+  for (const HttpErgebnis& f : falsch) {
+    http->antworten["/api/reset"] = f;
+    TEST_ASSERT_FALSE(parkhaus->zuruecksetzen("betreiber1"));  // Admin-Panel meldet «Kasse nicht erreichbar»
+    text += "; " + std::to_string(f.code) + " -> nicht bestätigt";
+  }
+  ist(text);
 }
 
 int main() {
@@ -355,5 +442,7 @@ int main() {
   RUN_TEST(test_C21_pico1_nicht_gemeldet_keine_anfrage);
   RUN_TEST(test_C22_kasse_kennt_fahrzeug_nicht_einfahrt_wird_nachgeliefert);
   RUN_TEST(test_C23_bezahlt_aber_schranke_nicht_bestaetigt_bleibt_offen);
+  RUN_TEST(test_C24_ausfahrt_meldung_laut_spezifikation_auch_ohne_antwort);
+  RUN_TEST(test_C25_reset_nur_bei_bestaetigung_erfolgreich);
   return UNITY_END();
 }
