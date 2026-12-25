@@ -1,6 +1,6 @@
 # Schnittstellentests Server-Seite (Kasse)
 
-Black-Box-Tests der Kasse (Pico 1) über HTTP, Auftrag A07-01. Die Testfälle S-01 bis S-27 stehen mit
+Black-Box-Tests der Kasse (Pico 1) über HTTP, Auftrag A07-01. Die Testfälle S-01 bis S-32 stehen mit
 Bezug zur Spezifikation im Dokument «Schnittstellen testen Parksystem», Kapitel 3.
 
 Werkzeug: **Python mit pytest und requests**. Gewählt, weil die Tests damit wiederholbar sind
@@ -15,11 +15,11 @@ py -m pip install -r requirements.txt
 
 ## Testlauf
 
-1. Beide Picos mit **Firmware 1.3.0** einschalten. Pico 2 wird nur gebraucht, weil er das WLAN aufspannt.
+1. Beide Picos mit **Firmware 1.3.1** einschalten. Pico 2 spannt das WLAN auf und wird für S-27 (`/api/hello`) gebraucht.
 2. Notebook mit dem WLAN `Parksystem-TEST` verbinden (Passwort `parken2026`).
 3. `http://192.168.42.1/` im Browser öffnen (Pico 2 übernimmt die Uhrzeit) und im Admin-Panel
    «System zurücksetzen» ausführen, damit Pico 2 keine Einfahrten nachliefert.
-4. Kontrolle: `http://192.168.42.2/` zeigt die Kasse mit «Firmware 1.3.0» unten.
+4. Kontrolle: `http://192.168.42.2/` zeigt die Kasse mit «Firmware 1.3.1» unten.
 5. Tests starten:
 
 ```powershell
@@ -27,7 +27,7 @@ cd schnittstellentest
 py -m pytest --tester "Vorname Nachname"
 ```
 
-Der Lauf dauert unter einer Minute. Bei S-06 öffnet sich die Ausfahrtsschranke an Pico 1 kurz.
+Der Lauf dauert unter einer Minute. Bei S-06 öffnet sich die Ausfahrtsschranke an Pico 1 kurz (von Auge prüfen und notieren), bei S-26 darf sie sich nicht bewegen.
 
 ## Ergebnis
 
@@ -35,6 +35,7 @@ Nach dem Lauf liegt das Testprotokoll im Ordner `ergebnisse/`:
 
 - `testprotokoll_server_<Datum>.md` mit Datum, Firmware, Tester, erwartetem und tatsächlichem Ergebnis pro Testfall
 - `testprotokoll_server_<Datum>.csv` dasselbe für Excel
+- `testprotokoll_server_<Datum>_rohdaten.txt` jede Anfrage und Antwort vollständig (URL, Body, Statuscode, Header)
 
 Andere Adresse der Kasse: `py -m pytest --url http://192.168.42.2`. Einzelner Testfall: `py -m pytest -k S18`.
 

@@ -1,8 +1,9 @@
 """Black-Box-Tests der Kasse (Pico 1) über HTTP, A07-01 Server-Seite.
 
 Jeder Test gehört zu einem Testfall S-xx im Dokument «Schnittstellen testen Parksystem»
-(Kapitel 3) und bezieht sich auf die Spezifikation (Kapitel 2). Die erste Zeile des Docstrings
-ist der Titel im Testprotokoll, der Rest das erwartete Ergebnis.
+(Kapitel 3). Der Docstring ist die Beschreibung im Dokument und im Testprotokoll:
+erste Zeile = Titel, dann Bezug (Spezifikation / User Story), Vorbedingung, Testdaten, Erwartet.
+Vor jedem Test setzt die Fixture api die Kasse mit POST /api/reset zurück (leere Kasse).
 
 Start (Notebook im WLAN Parksystem-TEST, beide Picos laufen):
     py -m pytest --tester "Vorname Nachname"
@@ -11,6 +12,8 @@ import threading
 import time
 
 import requests
+
+from conftest import API_KEY, KassenApi
 
 JSON_TYP = "application/json; charset=utf-8"
 KZ = "ZH 123456"
@@ -34,8 +37,11 @@ def pruefe_fehler(r, code, fehler, feld=None):
 # ---------------------------------------------------------------- Positivtests
 
 def test_S01_einfahrt_melden(api):
-    """Einfahrt melden (POST /api/einfahrt)
-    Erwartet: 200, {"ok": true, "kennzeichen": "ZH 123456"}"""
+    """Einfahrt melden
+    Bezug: 2.4 POST /api/einfahrt, US 1
+    Vorbedingung: Kasse leer
+    Testdaten: {"kennzeichen":"ZH 123456","einfahrt":<jetzt - 600>}
+    Erwartet: 200, {"ok":true,"kennzeichen":"ZH 123456"}"""
     r = api.einfahrt(KZ)
     assert r.status_code == 200
     assert body(r) == {"ok": True, "kennzeichen": KZ}
@@ -43,6 +49,9 @@ def test_S01_einfahrt_melden(api):
 
 def test_S02_status_eingefahren_nicht_bezahlt(api):
     """Status: eingefahren, aber nicht bezahlt
+    Bezug: 2.4 GET /api/status, US 3
+    Vorbedingung: ZH 123456 eingefahren
+    Testdaten: kz=ZH 123456
     Erwartet: 200, status "offen", bezahlt false, bezahltUm 0, rappen 0"""
     api.einfahrt(KZ)
     r = api.status(KZ)
@@ -51,8 +60,11 @@ def test_S02_status_eingefahren_nicht_bezahlt(api):
 
 
 def test_S03_status_bezahlt(api):
-    """Status: bezahlt (Zahlung über die Weboberfläche der Kasse)
-    Erwartet: 200, status "bezahlt", bezahlt true, bezahltUm > 0, rappen = bezahlter Betrag (150 bei 10 Min.)"""
+    """Status: bezahlt
+    Bezug: 2.4 GET /api/status, US 2, US 3
+    Vorbedingung: ZH 123456 vor 10 Min. eingefahren, an der Kassenseite bezahlt
+    Testdaten: kz=ZH 123456
+    Erwartet: 200, status "bezahlt", bezahlt true, bezahltUm > 0, rappen 150"""
     api.einfahrt(KZ, einfahrt=int(time.time()) - 600)
     betrag = api.bezahlen(KZ)
     b = body(api.status(KZ))
@@ -62,8 +74,11 @@ def test_S03_status_bezahlt(api):
 
 
 def test_S04_ausfahrt_melden(api):
-    """Ausfahrt melden (POST /api/ausfahrt)
-    Erwartet: 200 {"ok": true, ...}, danach kennt die Kasse das Fahrzeug nicht mehr (404)"""
+    """Ausfahrt melden
+    Bezug: 2.4 POST /api/ausfahrt, US 3
+    Vorbedingung: ZH 123456 eingefahren
+    Testdaten: {"kennzeichen":"ZH 123456"}
+    Erwartet: 200 ok=true, danach Status 404 kennzeichen_unbekannt"""
     api.einfahrt(KZ)
     r = api.ausfahrt(KZ)
     assert r.status_code == 200 and body(r)["ok"] is True
@@ -71,8 +86,11 @@ def test_S04_ausfahrt_melden(api):
 
 
 def test_S05_reset(api):
-    """Reset (POST /api/reset)
-    Erwartet: 200 {"ok": true}, danach sind alle Parkvorgänge gelöscht (404)"""
+    """Reset
+    Bezug: 2.4 POST /api/reset, US 5
+    Vorbedingung: ZH 123456 und GR 1 eingefahren
+    Testdaten: Body {}
+    Erwartet: 200 {"ok":true}, danach beide Kennzeichen 404"""
     api.einfahrt(KZ)
     api.einfahrt("GR 1")
     r = api.reset()
@@ -82,8 +100,11 @@ def test_S05_reset(api):
 
 
 def test_S06_schranke_oeffnen(api):
-    """Ausfahrtsschranke öffnen (POST /api/schranke)
-    Erwartet: 200 {"ok": true, "offen": true}, Servo an Pico 1 öffnet und schliesst nach 5 s"""
+    """Ausfahrtsschranke öffnen
+    Bezug: 2.4 POST /api/schranke, US 3
+    Vorbedingung: Servo an Pico 1 angeschlossen
+    Testdaten: Body {}
+    Erwartet: 200 {"ok":true,"offen":true}; Servo öffnet und schliesst nach 5 s (von Auge, siehe Protokoll 5.1)"""
     r = api.schranke()
     assert r.status_code == 200
     assert body(r) == {"ok": True, "offen": True}
@@ -93,6 +114,9 @@ def test_S06_schranke_oeffnen(api):
 
 def test_S07_unbekanntes_kennzeichen(api):
     """Status für ein unbekanntes Kennzeichen
+    Bezug: 2.3, 2.4 GET /api/status
+    Vorbedingung: Kasse leer
+    Testdaten: kz=ZH 999999
     Erwartet: 404, fehler "kennzeichen_unbekannt", kennzeichen "ZH 999999\""""
     b = pruefe_fehler(api.status("ZH 999999"), 404, "kennzeichen_unbekannt")
     assert b["kennzeichen"] == "ZH 999999"
@@ -100,20 +124,29 @@ def test_S07_unbekanntes_kennzeichen(api):
 
 def test_S08_parameter_kz_fehlt(api):
     """Status ohne Parameter kz
+    Bezug: 2.3, 2.4 GET /api/status
+    Vorbedingung: Kasse leer
+    Testdaten: nur key, t, tz (kein kz)
     Erwartet: 400, fehler "parameter", feld "kz\""""
     pruefe_fehler(api.status(None), 400, "parameter", "kz")
 
 
 def test_S09_parameter_kz_leer(api):
     """Status mit leerem kz bzw. nur Leerzeichen
-    Erwartet: 400, fehler "parameter", feld "kz\""""
+    Bezug: 2.3, 2.4 GET /api/status
+    Vorbedingung: Kasse leer
+    Testdaten: kz= und kz=3 Leerzeichen
+    Erwartet: beide 400, fehler "parameter", feld "kz\""""
     pruefe_fehler(api.status(""), 400, "parameter", "kz")
     pruefe_fehler(api.status("   "), 400, "parameter", "kz")
 
 
 def test_S10_key_falsch_oder_fehlt(api):
-    """Anfrage mit falschem bzw. ohne API-Key
-    Erwartet: 403, fehler "key", die Kasse ändert nichts (Einfahrt wird nicht gespeichert)"""
+    """Status und Einfahrt mit falschem bzw. ohne API-Key
+    Bezug: 2.2, 2.3
+    Vorbedingung: Kasse leer
+    Testdaten: key=falsch, key fehlt, Einfahrt ZH 123456 mit key=falsch
+    Erwartet: alle drei 403 fehler "key", Einfahrt wurde nicht gespeichert (danach 404)"""
     pruefe_fehler(api.status(KZ, key="falsch"), 403, "key")
     pruefe_fehler(api.status(KZ, key=None), 403, "key")
     pruefe_fehler(api.einfahrt(KZ, key="falsch"), 403, "key")
@@ -121,26 +154,33 @@ def test_S10_key_falsch_oder_fehlt(api):
 
 
 def test_S11_falsche_http_methode(api):
-    """Falsche HTTP-Methode (POST auf /api/status, GET auf /api/einfahrt, DELETE auf /api/reset)
-    Erwartet: 405, fehler "methode", Header Allow mit der erlaubten Methode"""
-    r = api.anfrage("POST", "/api/status", params=api.params(kz=KZ), json_body={})
-    pruefe_fehler(r, 405, "methode")
-    assert r.headers.get("Allow") == "GET"
-    r = api.anfrage("GET", "/api/einfahrt", params=api.params())
-    pruefe_fehler(r, 405, "methode")
-    assert r.headers.get("Allow") == "POST"
-    pruefe_fehler(api.anfrage("DELETE", "/api/reset", params=api.params()), 405, "methode")
+    """Falsche HTTP-Methode
+    Bezug: 2.3
+    Vorbedingung: Kasse leer
+    Testdaten: POST /api/status, GET /api/einfahrt, DELETE /api/reset
+    Erwartet: alle 405 fehler "methode", Header Allow: GET bzw. POST bzw. POST"""
+    for methode, pfad, erlaubt in [("POST", "/api/status", "GET"), ("GET", "/api/einfahrt", "POST"),
+                                   ("DELETE", "/api/reset", "POST")]:
+        r = api.anfrage(methode, pfad, params=api.params(kz=KZ), json_body={} if methode == "POST" else None)
+        pruefe_fehler(r, 405, "methode")
+        assert r.headers.get("Allow") == erlaubt, f"{methode} {pfad}: Allow={r.headers.get('Allow')!r}"
 
 
 def test_S12_unbekannte_url(api):
     """Unbekannte URL unter /api/
-    Erwartet: 404, fehler "nicht_gefunden" (auch als JSON)"""
+    Bezug: 2.3
+    Vorbedingung: –
+    Testdaten: GET /api/bezahlt?kz=ZH 123456
+    Erwartet: 404, fehler "nicht_gefunden" als JSON"""
     pruefe_fehler(api.anfrage("GET", "/api/bezahlt", params=api.params(kz=KZ)), 404, "nicht_gefunden")
 
 
 def test_S13_ungueltiges_json(api):
-    """Einfahrt mit ungültigem JSON, ohne Body oder als Formular statt JSON
-    Erwartet: 400, fehler "json", nichts wird gespeichert"""
+    """Einfahrt mit ungültigem JSON, ohne Body und als Formular
+    Bezug: 2.2, 2.3
+    Vorbedingung: Kasse leer
+    Testdaten: '{"kennzeichen":"ZH 123456",' / kein Body / kennzeichen=ZH 123456&einfahrt=... (Formular)
+    Erwartet: alle drei 400 fehler "json", nichts gespeichert"""
     p = api.params()
     kaputt = api.anfrage("POST", "/api/einfahrt", params=p, daten='{"kennzeichen":"ZH 123456",',
                          headers={"Content-Type": "application/json"})
@@ -153,58 +193,76 @@ def test_S13_ungueltiges_json(api):
 
 def test_S14_feld_fehlt_oder_falscher_typ(api):
     """Einfahrt mit fehlendem Feld oder falschem Datentyp
-    Erwartet: 400, fehler "parameter", feld nennt das betroffene Feld"""
+    Bezug: 2.2, 2.4 POST /api/einfahrt
+    Vorbedingung: Kasse leer
+    Testdaten: ohne kennzeichen / ohne einfahrt / einfahrt als Text / kennzeichen als Zahl / einfahrt als Kommazahl
+    Erwartet: die ersten vier 400 fehler "parameter" mit feld; Kommazahl 400 fehler "json" (2.2: keine Kommazahlen)"""
     p = api.params()
     jetzt = int(time.time())
-    faelle = [({"einfahrt": jetzt}, "kennzeichen"),
-              ({"kennzeichen": KZ}, "einfahrt"),
-              ({"kennzeichen": KZ, "einfahrt": str(jetzt)}, "einfahrt"),
-              ({"kennzeichen": 123456, "einfahrt": jetzt}, "kennzeichen"),
-              ({"kennzeichen": KZ, "einfahrt": jetzt + 0.5}, None)]
-    for daten, feld in faelle:
-        r = api.anfrage("POST", "/api/einfahrt", params=p, json_body=daten)
-        if feld:
-            pruefe_fehler(r, 400, "parameter", feld)
-        else:  # Kommazahl ist laut Spezifikation kein gültiges JSON für die Schnittstelle
-            assert r.status_code == 400
+    faelle = [({"einfahrt": jetzt}, "parameter", "kennzeichen"),
+              ({"kennzeichen": KZ}, "parameter", "einfahrt"),
+              ({"kennzeichen": KZ, "einfahrt": str(jetzt)}, "parameter", "einfahrt"),
+              ({"kennzeichen": 123456, "einfahrt": jetzt}, "parameter", "kennzeichen"),
+              ({"kennzeichen": KZ, "einfahrt": jetzt + 0.5}, "json", None)]
+    for daten, fehler, feld in faelle:
+        pruefe_fehler(api.anfrage("POST", "/api/einfahrt", params=p, json_body=daten), 400, fehler, feld)
     assert api.status(KZ).status_code == 404
 
 
 # ---------------------------------------------------------------- Grenzwerte
 
 def test_S15_laenge_kennzeichen(api):
-    """Länge des Kennzeichens: 2 und 16 Zeichen gültig, 1 und 17 Zeichen ungültig
-    Erwartet: 200 bei 2 und 16 Zeichen, 400 feld "kennzeichen" bei 1 und 17 Zeichen"""
-    assert api.einfahrt("A1").status_code == 200
-    assert api.einfahrt("ZH 1234567890123").status_code == 200  # 16 Zeichen
-    pruefe_fehler(api.einfahrt("1"), 400, "parameter", "kennzeichen")
-    pruefe_fehler(api.einfahrt("ZH 12345678901234"), 400, "parameter", "kennzeichen")  # 17 Zeichen
+    """Länge des Kennzeichens in Zeichen (ein Umlaut = ein Zeichen)
+    Bezug: 2.2 Kennzeichen, US 1
+    Vorbedingung: Kasse leer
+    Testdaten: "A1" (2), "ZH 1234567890123" (16), "ZH-ÄÖÜ 123456789" (16 Zeichen, 19 Bytes), "1" (1), "ZH 12345678901234" (17), "ZH-ÄÖÜ 1234567890" (17)
+    Erwartet: 2 und 16 Zeichen 200 (auch mit Umlauten), 1 und 17 Zeichen 400 feld "kennzeichen\""""
+    for gueltig in ["A1", "ZH 1234567890123", "ZH-ÄÖÜ 123456789"]:
+        r = api.einfahrt(gueltig)
+        assert r.status_code == 200, f"{gueltig!r} ({len(gueltig)} Zeichen): {r.status_code}"
+    for ungueltig in ["1", "ZH 12345678901234", "ZH-ÄÖÜ 1234567890"]:
+        pruefe_fehler(api.einfahrt(ungueltig), 400, "parameter", "kennzeichen")
     pruefe_fehler(api.status("ZH 12345678901234"), 400, "parameter", "kz")
 
 
 def test_S16_sonderzeichen_und_umlaute(api):
     """Umlaute und Sonderzeichen im Kennzeichen
-    Erwartet: "SG-ÄÖ 42" wird gespeichert und unverändert zurückgegeben, "ZH<1>", "ZH_1", "ZH\\"1" -> 400"""
+    Bezug: 2.2 Kennzeichen (nur A–Z, 0–9, Leerzeichen, Bindestrich, Ä, Ö, Ü)
+    Vorbedingung: Kasse leer
+    Testdaten: gültig "SG-ÄÖ 42"; ungültig "ZH<1>", "ZH_1", 'ZH"1', "ZH 1;DROP", "ZH 1€", "ZH 1😀", "ZH é1", "ZH ß1"
+    Erwartet: SG-ÄÖ 42 200 und unverändert zurückgegeben; alle ungültigen 400 feld "kennzeichen\""""
     assert api.einfahrt("SG-ÄÖ 42").status_code == 200
-    b = body(api.status("SG-ÄÖ 42"))
-    assert b["kennzeichen"] == "SG-ÄÖ 42"
-    for falsch in ["ZH<1>", "ZH_1", 'ZH"1', "ZH 1;DROP"]:
-        pruefe_fehler(api.einfahrt(falsch), 400, "parameter", "kennzeichen")
+    assert body(api.status("SG-ÄÖ 42"))["kennzeichen"] == "SG-ÄÖ 42"
+    fehler = []
+    for falsch in ["ZH<1>", "ZH_1", 'ZH"1', "ZH 1;DROP", "ZH 1€", "ZH 1😀", "ZH é1", "ZH ß1"]:
+        r = api.einfahrt(falsch)
+        if r.status_code != 400:
+            fehler.append(f"{falsch!r} -> {r.status_code}")
+    assert not fehler, "angenommen statt 400: " + ", ".join(fehler)
 
 
 def test_S17_gross_kleinschreibung_und_leerzeichen(api):
-    """Gross-/Kleinschreibung und Leerzeichen
-    Erwartet: "  zh   123456 " wird als "ZH 123456" gespeichert und unter jeder Schreibweise gefunden"""
-    r = api.einfahrt("  zh   123456 ")
-    assert body(r)["kennzeichen"] == KZ
+    """Gross-/Kleinschreibung (auch Umlaute) und Leerzeichen
+    Bezug: 2.2 Kennzeichen
+    Vorbedingung: Kasse leer
+    Testdaten: Einfahrt "  zh   123456 " und "sg-ü 1"; Status mit "ZH 123456", "zh 123456", " ZH  123456  ", "SG-Ü 1"
+    Erwartet: gespeichert als "ZH 123456" und "SG-Ü 1", unter jeder Schreibweise gefunden (200)"""
+    assert body(api.einfahrt("  zh   123456 "))["kennzeichen"] == KZ
     for schreibweise in [KZ, "zh 123456", " ZH  123456  "]:
         r = api.status(schreibweise)
         assert r.status_code == 200 and body(r)["kennzeichen"] == KZ
+    r = api.einfahrt("sg-ü 1")
+    assert r.status_code == 200 and body(r)["kennzeichen"] == "SG-Ü 1", f"sg-ü 1 gespeichert als {r.text}"
+    r = api.status("SG-Ü 1")
+    assert r.status_code == 200, f"SG-Ü 1 nicht gefunden: {r.status_code}"
 
 
 def test_S18_karenzzeit_grenze(api):
-    """Karenzzeit: 15:00 Minuten nach der Zahlung bezahlt, 15:01 abgelaufen (Uhrzeit über t gesetzt)
-    Erwartet: t = bezahltUm + 900 -> "bezahlt"; t = bezahltUm + 901 -> "abgelaufen", bezahlt false"""
+    """Karenzzeit: 15:00 nach der Zahlung bezahlt, 15:01 abgelaufen
+    Bezug: 2.4 GET /api/status, US 3 (Karenzzeit 15 Min.)
+    Vorbedingung: ZH 123456 vor 10 Min. eingefahren und bezahlt
+    Testdaten: Status mit t = bezahltUm + 900 und t = bezahltUm + 901
+    Erwartet: +900 status "bezahlt", bezahlt true; +901 status "abgelaufen", bezahlt false"""
     api.einfahrt(KZ, einfahrt=int(time.time()) - 600)
     api.bezahlen(KZ)
     bezahlt_um = body(api.status(KZ))["bezahltUm"]
@@ -216,37 +274,56 @@ def test_S18_karenzzeit_grenze(api):
 
 def test_S19_einfahrtszeit_grenzen(api):
     """Grenzen der Einfahrtszeit (Unix-Zeit)
-    Erwartet: 1700000000 und 4294967295 -> 200; 1699999999, 0, -1 und 4294967296 -> 400 feld "einfahrt\""""
+    Bezug: 2.4 POST /api/einfahrt (1700000000 bis 4294967295)
+    Vorbedingung: Kasse leer
+    Testdaten: 1700000000 (ZH 123456), 4294967295 (GR 1), 1699999999 / 0 / -1 / 4294967296 (BE 1)
+    Erwartet: die zwei Grenzen 200 und gespeichert; die vier anderen 400 feld "einfahrt\""""
     assert api.einfahrt(KZ, einfahrt=1700000000).status_code == 200
     assert api.einfahrt("GR 1", einfahrt=4294967295).status_code == 200
+    assert api.status(KZ).status_code == 200 and api.status("GR 1").status_code == 200
     for zeit in [1699999999, 0, -1, 4294967296]:
         pruefe_fehler(api.einfahrt("BE 1", einfahrt=zeit), 400, "parameter", "einfahrt")
 
 
-def test_S20_sehr_langer_body(api):
-    """Sehr langer Request-Body (Kennzeichen mit 1000 Zeichen)
-    Erwartet: 413, fehler "zu_gross", die Kasse bleibt erreichbar"""
+def test_S20_grenze_body_laenge(api):
+    """Grenze der Body-Länge: 512 Bytes erlaubt, 513 Bytes zu gross
+    Bezug: 2.2 (Request-Body höchstens 512 Bytes), 2.3
+    Vorbedingung: Kasse leer
+    Testdaten: gültige Einfahrt, mit Leerzeichen auf genau 512 bzw. 513 Bytes aufgefüllt; Kennzeichen mit 1000 Zeichen
+    Erwartet: 512 Bytes 200; 513 Bytes und 1000 Zeichen 413 fehler "zu_gross"; Kasse antwortet danach normal"""
+    roh = '{"kennzeichen":"ZH 123456","einfahrt":%d' % (int(time.time()) - 600)
+    p = api.params()
+    k = {"Content-Type": "application/json"}
+    r512 = api.anfrage("POST", "/api/einfahrt", params=p, daten=(roh + " " * (511 - len(roh)) + "}").encode(), headers=k)
+    r513 = api.anfrage("POST", "/api/einfahrt", params=p, daten=(roh + " " * (512 - len(roh)) + "}").encode(), headers=k)
+    assert r512.status_code == 200, f"512 Bytes: {r512.status_code}"
+    pruefe_fehler(r513, 413, "zu_gross")
     pruefe_fehler(api.einfahrt("A" * 1000), 413, "zu_gross")
-    assert api.status(KZ).status_code == 404
+    assert api.status(KZ).status_code == 200
 
 
 # ---------------------------------------------------------------- Format
 
 def test_S21_content_type_bei_allen_antworten(api):
     """Content-Type bei Erfolg und bei Fehlern
-    Erwartet: jede Antwort unter /api/ hat Content-Type "application/json; charset=utf-8" und gültiges JSON"""
+    Bezug: 2.2
+    Vorbedingung: ZH 123456 eingefahren
+    Testdaten: Antworten 200, 404, 400, 403, 405 (PUT), 404 (unbekannte URL), 200 (schranke)
+    Erwartet: jede Antwort Content-Type "application/json; charset=utf-8" und gültiges JSON"""
     api.einfahrt(KZ)
     antworten = [api.status(KZ), api.status("ZH 999999"), api.status(None), api.status(KZ, key="x"),
                  api.anfrage("PUT", "/api/status", params=api.params()), api.anfrage("GET", "/api/x"),
                  api.schranke()]
     for r in antworten:
         body(r)
-    api.ist = f"{len(antworten)} Antworten (200, 404, 400, 403, 405, 404, 200) alle mit {JSON_TYP}"
 
 
 def test_S22_felder_und_datentypen(api):
-    """Alle Felder vorhanden, Datentypen stimmen (true statt "true", Zahl statt Text)
-    Erwartet: kennzeichen/status Text, bezahlt Wahrheitswert, bezahltUm/rappen ganze Zahlen, keine weiteren Felder"""
+    """Alle Felder vorhanden, Datentypen stimmen
+    Bezug: 2.4 GET /api/status
+    Vorbedingung: ZH 123456 vor 10 Min. eingefahren; Status vor und nach der Zahlung
+    Testdaten: kz=ZH 123456
+    Erwartet: genau kennzeichen, status (Text), bezahlt (true/false, nicht "true"), bezahltUm, rappen (ganze Zahlen)"""
     api.einfahrt(KZ, einfahrt=int(time.time()) - 600)
     for schritt in ("offen", "bezahlt"):
         if schritt == "bezahlt":
@@ -258,32 +335,126 @@ def test_S22_felder_und_datentypen(api):
         assert type(b["bezahltUm"]) is int and type(b["rappen"]) is int
 
 
-def test_S23_fehlerantworten_einheitlich(api):
-    """Aufbau aller Fehlerantworten
-    Erwartet: Felder fehler (Text) und meldung (Text), bei Parameterfehlern zusätzlich feld"""
-    for r in [api.status("ZH 999999"), api.status(None), api.status(KZ, key="x"),
-              api.anfrage("POST", "/api/status", params=api.params()), api.einfahrt("ZH<1>")]:
-        b = body(r)
-        assert type(b.get("fehler")) is str and type(b.get("meldung")) is str
-        if b["fehler"] == "parameter":
+def test_S23_alle_fehlerarten_einheitlich(api):
+    """Aufbau aller Fehlerarten aus 2.3
+    Bezug: 2.3
+    Vorbedingung: Kasse leer
+    Testdaten: je eine Anfrage für kennzeichen_unbekannt, parameter, key, methode, nicht_gefunden, json, zu_gross
+    Erwartet: alle 7 Fehlerarten mit richtigem Statuscode, Feldern fehler und meldung (Text), feld bei parameter"""
+    faelle = [(api.status("ZH 999999"), 404, "kennzeichen_unbekannt"),
+              (api.status(None), 400, "parameter"),
+              (api.status(KZ, key="x"), 403, "key"),
+              (api.anfrage("POST", "/api/status", params=api.params(), json_body={}), 405, "methode"),
+              (api.anfrage("GET", "/api/x", params=api.params()), 404, "nicht_gefunden"),
+              (api.anfrage("POST", "/api/einfahrt", params=api.params(), daten="{x",
+                           headers={"Content-Type": "application/json"}), 400, "json"),
+              (api.einfahrt("A" * 600), 413, "zu_gross")]
+    for r, code, fehler in faelle:
+        b = pruefe_fehler(r, code, fehler)
+        if fehler == "parameter":
             assert type(b.get("feld")) is str
 
 
 def test_S24_erneute_einfahrt_ueberschreibt(api):
-    """Dieselbe Einfahrt zweimal melden (z.B. Nachlieferung von Pico 2)
-    Erwartet: beide Male 200, danach genau ein Parkvorgang mit der neuen Einfahrtszeit, Status "offen\""""
+    """Dieselbe Einfahrt nach der Zahlung noch einmal melden
+    Bezug: 2.4 POST /api/einfahrt (bekanntes Kennzeichen = neuer Parkvorgang)
+    Vorbedingung: ZH 123456 vor 10 Min. eingefahren und bezahlt (CHF 1.50)
+    Testdaten: Einfahrt ZH 123456 mit Einfahrtszeit vor 50 Min.
+    Erwartet: 200; status "offen", Zahlung gelöscht (bezahltUm 0, rappen 0), Kassenseite verlangt CHF 6.00 (neue Einfahrtszeit)"""
     api.einfahrt(KZ, einfahrt=int(time.time()) - 600)
     api.bezahlen(KZ)
-    assert api.einfahrt(KZ).status_code == 200
+    assert api.einfahrt(KZ, einfahrt=int(time.time()) - 3000).status_code == 200
     b = body(api.status(KZ))
-    assert b["status"] == "offen" and b["bezahltUm"] == 0
+    assert b["status"] == "offen" and b["bezahltUm"] == 0 and b["rappen"] == 0
+    assert api.betrag(KZ) == 600
+
+
+def test_S25_ausfahrt_fehlerfaelle(api):
+    """Ausfahrt melden: Fehlerfälle
+    Bezug: 2.3, 2.4 POST /api/ausfahrt
+    Vorbedingung: ZH 123456 eingefahren
+    Testdaten: unbekanntes ZH 999999; Body ohne kennzeichen; ZH 123456 mit key=falsch
+    Erwartet: 404 kennzeichen_unbekannt; 400 parameter feld "kennzeichen"; 403 key; ZH 123456 ist danach noch da"""
+    api.einfahrt(KZ)
+    pruefe_fehler(api.ausfahrt("ZH 999999"), 404, "kennzeichen_unbekannt")
+    pruefe_fehler(api.anfrage("POST", "/api/ausfahrt", params=api.params(), json_body={}), 400, "parameter",
+                  "kennzeichen")
+    pruefe_fehler(api.ausfahrt(KZ, key="falsch"), 403, "key")
+    assert api.status(KZ).status_code == 200
+
+
+def test_S26_reset_und_schranke_ohne_key(api):
+    """Reset und Schranke ohne bzw. mit falschem Key
+    Bezug: 2.2, 2.3, 2.4 POST /api/reset und /api/schranke, US 5
+    Vorbedingung: ZH 123456 eingefahren
+    Testdaten: POST /api/reset und /api/schranke je ohne key und mit key=falsch
+    Erwartet: alle vier 403 key; ZH 123456 nicht gelöscht; Servo bewegt sich nicht"""
+    api.einfahrt(KZ)
+    for pfad in ("/api/reset", "/api/schranke"):
+        for key in (None, "falsch"):
+            pruefe_fehler(api.anfrage("POST", pfad, params=api.params(key=key), json_body={}), 403, "key")
+    assert api.status(KZ).status_code == 200
+
+
+def test_S27_hello_an_pico2(api, pico2_url):
+    """Pico 1 meldet sich bei Pico 2
+    Bezug: 2.5 GET /api/hello
+    Vorbedingung: Pico 2 läuft (192.168.42.1), Uhr von Pico 2 gestellt
+    Testdaten: GET mit richtigem key; GET mit key=falsch; POST mit richtigem key
+    Erwartet: 200 mit ok true, uhrGueltig (true/false), t und tz (ganze Zahlen); 403 key; 405 methode (Allow: GET)"""
+    pico2 = KassenApi(pico2_url)
+    try:
+        r = pico2.anfrage("GET", "/api/hello", params=pico2.params(ok="1"))
+        b = body(r)
+        assert r.status_code == 200 and b["ok"] is True and type(b["uhrGueltig"]) is bool
+        assert type(b["t"]) is int and type(b["tz"]) is int
+        pruefe_fehler(pico2.anfrage("GET", "/api/hello", params=pico2.params(key="falsch", ok="1")), 403, "key")
+        r = pico2.anfrage("POST", "/api/hello", params=pico2.params(ok="1"), json_body={})
+        pruefe_fehler(r, 405, "methode")
+        assert r.headers.get("Allow") == "GET"
+    finally:
+        api.log += pico2.log
+        api.roh += pico2.roh
+
+
+def test_S28_ungueltige_uhrzeit_wird_ignoriert(api):
+    """Ungültige Uhrzeit t/tz wird ignoriert
+    Bezug: 2.2 (t ab 1700000000, tz -840 bis 840)
+    Vorbedingung: ZH 123456 bezahlt (Uhr der Kasse = Zeit des Notebooks)
+    Testdaten: Status mit t="abc"; t=1600000000; t=bezahltUm+901 mit tz=9999
+    Erwartet: alle drei 200 status "bezahlt" (Uhr der Kasse unverändert); mit gültigem t=bezahltUm+901 "abgelaufen\""""
+    api.einfahrt(KZ, einfahrt=int(time.time()) - 600)
+    api.bezahlen(KZ)
+    bezahlt_um = body(api.status(KZ))["bezahltUm"]
+    for t, tz in [("abc", "60"), ("1600000000", "60"), (str(bezahlt_um + 901), "9999")]:
+        params = api.params(kz=KZ)
+        params["t"], params["tz"] = t, tz
+        b = body(api.anfrage("GET", "/api/status", params=params))
+        assert b["status"] == "bezahlt", f"t={t} tz={tz}: {b['status']}"
+    assert body(api.status(KZ, t=bezahlt_um + 901))["status"] == "abgelaufen"
+
+
+def test_S29_hoechstens_30_parkvorgaenge(api):
+    """Höchstens 30 Parkvorgänge in der Kasse
+    Bezug: 2.4 POST /api/einfahrt (bei mehr als 30 fällt der älteste weg)
+    Vorbedingung: Kasse leer
+    Testdaten: Einfahrten ZH 1 bis ZH 31
+    Erwartet: alle 31 Einfahrten 200; danach ZH 1 404, ZH 2 und ZH 31 200"""
+    codes = [api.einfahrt(f"ZH {i}").status_code for i in range(1, 32)]
+    assert codes == [200] * 31
+    assert api.status("ZH 1").status_code == 404
+    assert api.status("ZH 2").status_code == 200 and api.status("ZH 31").status_code == 200
+    api.ist = "31 × POST /api/einfahrt → 200\n" + "\n".join(api.log[-3:])
 
 
 # ---------------------------------------------------------------- Robustheit
 
-def test_S25_viele_anfragen_nacheinander(api):
+def test_S30_viele_anfragen_nacheinander(api):
     """50 Statusanfragen direkt nacheinander
-    Erwartet: alle 50 mit 200 und korrektem Inhalt beantwortet, keine Antwort langsamer als 2 s"""
+    Bezug: 2.4 GET /api/status, US 3 (Antwort bei der Ausfahrt ohne Wartezeit)
+    Vorbedingung: ZH 123456 eingefahren
+    Testdaten: 50 × kz=ZH 123456
+    Erwartet: alle 50 mit 200 und status "offen", keine Antwort langsamer als 2 s (Timeout von Pico 2)"""
     api.einfahrt(KZ)
     zeiten = []
     for _ in range(50):
@@ -295,9 +466,12 @@ def test_S25_viele_anfragen_nacheinander(api):
     api.ist = f"50/50 mit 200 beantwortet, Antwortzeit Ø {sum(zeiten) / 50 * 1000:.0f} ms, max {max(zeiten) * 1000:.0f} ms"
 
 
-def test_S26_gleichzeitige_anfragen(api):
+def test_S31_gleichzeitige_anfragen(api):
     """4 Clients schicken gleichzeitig je 10 Statusanfragen
-    Erwartet: alle 40 Anfragen werden mit 200 beantwortet (evtl. langsamer), keine geht verloren"""
+    Bezug: 2.4 GET /api/status, US 3
+    Vorbedingung: ZH 123456 eingefahren
+    Testdaten: 4 Threads × 10 × kz=ZH 123456
+    Erwartet: alle 40 Anfragen mit 200 beantwortet (evtl. langsamer), keine geht verloren"""
     api.einfahrt(KZ)
     ergebnisse, fehler = [], []
 
@@ -318,13 +492,17 @@ def test_S26_gleichzeitige_anfragen(api):
         t.join()
     dauer = time.monotonic() - start
     ok = ergebnisse.count(200)
-    api.ist = f"{ok}/40 mit 200, {len(fehler)} ohne Antwort {sorted(set(fehler))}, Dauer {dauer:.1f} s"
+    ohne = f"{len(fehler)} ohne Antwort ({', '.join(sorted(set(fehler)))})" if fehler else "alle beantwortet"
+    api.ist = f"{ok}/40 mit 200, {ohne}, Dauer {dauer:.1f} s"
     assert ok == 40, api.ist
 
 
-def test_S27_anfrage_waehrend_bezahlung(api):
+def test_S32_anfrage_waehrend_bezahlung(api):
     """Statusanfragen laufen weiter, während an der Kasse bezahlt wird
-    Erwartet: jede Antwort ist 200 mit "offen" oder "bezahlt", nach der Zahlung nur noch "bezahlt", am Ende "bezahlt\""""
+    Bezug: 2.4 GET /api/status, US 2, US 3
+    Vorbedingung: ZH 123456 vor 10 Min. eingefahren
+    Testdaten: Thread fragt laufend kz=ZH 123456 ab, gleichzeitig Zahlung über die Kassenseite
+    Erwartet: jede Antwort 200 mit "offen" oder "bezahlt", nach dem ersten "bezahlt" nie mehr "offen", am Ende "bezahlt\""""
     api.einfahrt(KZ, einfahrt=int(time.time()) - 600)
     verlauf, fehler = [], []
     stopp = threading.Event()
@@ -346,11 +524,10 @@ def test_S27_anfrage_waehrend_bezahlung(api):
     stopp.set()
     t.join()
     stati = [s for _, s in verlauf]
-    api.ist = (f"{len(verlauf)} Antworten während der Zahlung: {stati.count('offen')}x offen, "
-               f"{stati.count('bezahlt')}x bezahlt, {len(fehler)} Fehler")
+    api.ist = (f"{len(verlauf)} Antworten während der Zahlung: {stati.count('offen')}× offen, "
+               f"danach {stati.count('bezahlt')}× bezahlt, {len(fehler)} Fehler")
     assert not fehler and all(code == 200 for code, _ in verlauf), api.ist
     assert set(stati) <= {"offen", "bezahlt"}
-    # nach dem ersten «bezahlt» darf nie mehr «offen» kommen
     if "bezahlt" in stati:
         assert "offen" not in stati[stati.index("bezahlt"):], api.ist
     assert body(api.status(KZ))["status"] == "bezahlt"
