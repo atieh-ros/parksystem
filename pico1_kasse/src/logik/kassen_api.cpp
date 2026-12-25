@@ -49,7 +49,7 @@ ApiAntwort KassenApi::fehler(int code, const std::string& fehler, const std::str
 }
 
 ApiAntwort KassenApi::bearbeiten(const ApiAnfrage& a) {
-  // Reihenfolge der Prüfungen laut Spezifikation 2.3: Pfad, Methode, Key, Parameter
+  // Reihenfolge der Prüfungen laut Spezifikation 2.2: Pfad, Methode, Key, Parameter
   const Endpunkt* e = finde(a.pfad);
   if (!e) return fehler(404, "nicht_gefunden", "Unbekannter Endpunkt");
   if (a.methode != e->methode) {

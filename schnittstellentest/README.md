@@ -1,6 +1,6 @@
 # Schnittstellentests Server-Seite (Kasse)
 
-Black-Box-Tests der Kasse (Pico 1) über HTTP, Auftrag A07-01. Die Testfälle S-01 bis S-34 stehen mit
+Black-Box-Tests der Kasse (Pico 1) über HTTP, Auftrag A07-01. Die Testfälle S-01 bis S-35 stehen mit
 Bezug zur Spezifikation im Dokument «Schnittstellen testen Parksystem», Kapitel 3.
 
 Werkzeug: **Python mit pytest und requests**. Gewählt, weil die Tests damit wiederholbar sind
@@ -15,11 +15,11 @@ py -m pip install -r requirements.txt
 
 ## Testlauf
 
-1. Beide Picos mit **Firmware 1.3.1** einschalten. Pico 2 spannt das WLAN auf und wird für S-27 (`/api/hello`) gebraucht.
+1. Beide Picos mit **Firmware 1.3.2** einschalten. Pico 2 spannt das WLAN auf und wird für S-27 (`/api/hello`) gebraucht.
 2. Notebook mit dem WLAN `Parksystem-TEST` verbinden (Passwort `parken2026`).
 3. `http://192.168.42.1/` im Browser öffnen (Pico 2 übernimmt die Uhrzeit) und im Admin-Panel
    «System zurücksetzen» ausführen, damit Pico 2 keine Einfahrten nachliefert.
-4. Kontrolle: `http://192.168.42.2/` zeigt die Kasse mit «Firmware 1.3.1» unten.
+4. Kontrolle: `http://192.168.42.2/` zeigt die Kasse mit «Firmware 1.3.2» unten.
 5. Tests starten:
 
 ```powershell

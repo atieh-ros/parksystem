@@ -69,4 +69,5 @@ class Parkhaus {
   std::vector<Parkvorgang> offene_;
   uint32_t letzterSync_ = 0;
   bool syncSofort_ = false;
+  size_t syncStart_ = 0;  // ab hier wird beim nächsten Nachliefern gesucht (reihum)
 };

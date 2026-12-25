@@ -29,8 +29,12 @@ bool Kassenlogik::einfahrtMelden(const std::string& kennzeichenRoh, uint32_t ein
   if (i < 0) {
     if ((int)vorgaenge_.size() >= MAX_VORGAENGE) vorgaenge_.erase(vorgaenge_.begin());  // ältesten verwerfen
     vorgaenge_.push_back({kz, einfahrt, 0, 0, ""});
+  } else if (vorgaenge_[i].einfahrt == einfahrt) {
+    // Dieselbe Einfahrt noch einmal (Pico 2 liefert nach, weil die Antwort verloren ging):
+    // nichts ändern, damit eine Zahlung nicht verloren geht (F-006)
+    return true;
   } else {
-    vorgaenge_[i] = {kz, einfahrt, 0, 0, ""};
+    vorgaenge_[i] = {kz, einfahrt, 0, 0, ""};  // neue Einfahrt mit demselben Kennzeichen
   }
   speicher_.speichern(vorgaenge_);
   return true;

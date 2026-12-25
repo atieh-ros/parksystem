@@ -126,15 +126,21 @@ void Parkhaus::aktualisieren() {
   synchronisieren();
 }
 
-// Einfahrten, die Pico 1 noch nicht kennt, nachliefern (z.B. nach WLAN-Unterbruch)
+// Einfahrten, die Pico 1 noch nicht kennt, nachliefern (z.B. nach WLAN-Unterbruch).
+// Reihum: Lehnt die Kasse eine Einfahrt ab, kommt beim nächsten Mal die nächste dran,
+// damit eine abgelehnte Einfahrt die anderen nicht blockiert (F-007).
 void Parkhaus::synchronisieren() {
   uint32_t ms = uhr_.millisekunden();
   if (!syncSofort_ && ms - letzterSync_ < SYNC_INTERVALL_MS) return;
   if (!kasse_.erreichbar()) return;
   syncSofort_ = false;
   letzterSync_ = ms;
-  for (Parkvorgang& p : offene_) {
+  size_t n = offene_.size();
+  for (size_t k = 0; k < n; k++) {
+    size_t i = (syncStart_ + k) % n;
+    Parkvorgang& p = offene_[i];
     if (p.sync) continue;
+    syncStart_ = (i + 1) % n;
     if (kasse_.einfahrtMelden(p.kz, p.einfahrt)) {
       p.sync = true;
       speicher_.offeneSpeichern(offene_);

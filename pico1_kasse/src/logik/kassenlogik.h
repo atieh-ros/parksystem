@@ -30,6 +30,7 @@ class Kassenlogik {
   void starten();
 
   // Pico 2 meldet eine Einfahrt. false = ungültiges Kennzeichen oder Einfahrtszeit 0.
+  // Gleiches Kennzeichen mit gleicher Einfahrtszeit: keine Änderung (F-006), sonst neuer Parkvorgang.
   bool einfahrtMelden(const std::string& kennzeichenRoh, uint32_t einfahrt);
   // Pico 2 meldet die Ausfahrt: Parkvorgang entfernen. false = Kennzeichen war nicht bekannt.
   bool ausfahrtMelden(const std::string& kennzeichenRoh);

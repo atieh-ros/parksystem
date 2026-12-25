@@ -2,7 +2,7 @@
 
 Intelligentes Parksystem mit (simulierter) Kennzeichenerkennung auf zwei Raspberry Pi Pico W, programmiert mit Arduino.
 
-> **Branch `schnittstellen` (Auftrag A07-01):** Die Schnittstelle zwischen den Picos ist genau spezifiziert, auf JSON umgestellt und wird von beiden Seiten getestet: die Kasse als Black Box über HTTP (Ordner [`schnittstellentest/`](schnittstellentest/), pytest), die Schranke mit Test Doubles für die HTTP-Verbindung (`test_schnittstelle`). Spezifikation, Testfälle und Testprotokoll stehen im Dokument [docs/Schnittstellen_testen_Parksystem.pdf](docs/). Firmware 1.3.1 auf beiden Picos (die beiden Picos müssen dieselbe Version haben).
+> **Branch `schnittstellen` (Auftrag A07-01):** Die Schnittstelle zwischen den Picos ist genau spezifiziert, auf JSON umgestellt und wird von beiden Seiten getestet: die Kasse als Black Box über HTTP (Ordner [`schnittstellentest/`](schnittstellentest/), pytest), die Schranke mit Test Doubles für die HTTP-Verbindung (`test_schnittstelle`). Spezifikation, Testfälle und Testprotokoll stehen im Dokument [docs/Schnittstellen_testen_Parksystem.pdf](docs/). Firmware 1.3.2 auf beiden Picos (die beiden Picos müssen dieselbe Version haben).
 >
 > **Branch `refactoring` (Auftrag A04-05):** Code-Review und Refactoring auf Basis von `testdoubles`. Die Findings stehen in [REVIEW.md](REVIEW.md). Das Verhalten der Applikation ist unverändert (Firmware 1.2.1).
 >
@@ -107,7 +107,7 @@ classDiagram
   Schranke <|.. ServoSchranke : produktiv
   Schranke <|.. KassenSchranke : produktiv
   Schranke <|.. SchrankeMock : Test
-  Kasse <|.. HttpKasse : produktiv
+  Kasse <|.. KassenClient : produktiv
   Kasse <|.. KasseStub : Test
   Kasse <|.. KasseDummy : Test
   KasseStub <|-- KasseMock : Test
