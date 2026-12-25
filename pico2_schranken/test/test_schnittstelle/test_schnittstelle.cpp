@@ -67,7 +67,7 @@ static const char* name(Bezahlstatus s) {
 static void ist(const std::string& text) { TEST_MESSAGE(("Ist: " + text).c_str()); }
 
 static std::string kurz(const std::string& body) {
-  return body.size() > 40 ? body.substr(0, 37) + "..." : body;
+  return body.size() > 130 ? body.substr(0, 127) + "..." : body;
 }
 
 static Bezahlstatus auswerten(int code, const std::string& body, const char* kz = "ZH 123456") {
