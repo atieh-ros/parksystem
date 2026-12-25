@@ -2,7 +2,7 @@
 
 Intelligentes Parksystem mit (simulierter) Kennzeichenerkennung auf zwei Raspberry Pi Pico W, programmiert mit Arduino.
 
-> **Branch `schnittstellen` (Auftrag A07-01):** Die Schnittstelle zwischen den Picos ist genau spezifiziert, auf JSON umgestellt und wird von beiden Seiten getestet: die Kasse als Black Box über HTTP (Ordner [`schnittstellentest/`](schnittstellentest/), pytest), die Schranke mit Test Doubles für die HTTP-Verbindung (`test_schnittstelle`). Spezifikation, Testfälle und Testprotokoll stehen im Dokument [docs/Schnittstellen_testen_Parksystem.pdf](docs/). Firmware 1.3.0 auf beiden Picos (die beiden Picos müssen dieselbe Version haben).
+> **Branch `schnittstellen` (Auftrag A07-01):** Die Schnittstelle zwischen den Picos ist genau spezifiziert, auf JSON umgestellt und wird von beiden Seiten getestet: die Kasse als Black Box über HTTP (Ordner [`schnittstellentest/`](schnittstellentest/), pytest), die Schranke mit Test Doubles für die HTTP-Verbindung (`test_schnittstelle`). Spezifikation, Testfälle und Testprotokoll stehen im Dokument [docs/Schnittstellen_testen_Parksystem.pdf](docs/). Firmware 1.3.1 auf beiden Picos (die beiden Picos müssen dieselbe Version haben).
 >
 > **Branch `refactoring` (Auftrag A04-05):** Code-Review und Refactoring auf Basis von `testdoubles`. Die Findings stehen in [REVIEW.md](REVIEW.md). Das Verhalten der Applikation ist unverändert (Firmware 1.2.1).
 >
@@ -31,7 +31,7 @@ pio test -e native
 
 In VS Code geht es auch über die PlatformIO-Leiste: *Project Tasks → native → Advanced → Test*.
 
-Ergebnis bei uns: **Pico 2: 51 Tests, Pico 1: 33 Tests, alle bestanden** (seit A07-01 inkl. Schnittstellentests).
+Ergebnis bei uns: **Pico 2: 53 Tests, Pico 1: 34 Tests, alle bestanden** (seit A07-01 inkl. Schnittstellentests).
 
 Die Firmware für den Pico wird wie bisher gebaut (`pio run -e pico -t upload` oder Arduino IDE). Die Tests werden dabei nicht mitkompiliert.
 
@@ -310,7 +310,7 @@ parksystem/
 │   └── test/
 │       ├── doubles/             FakeUhr, FakeSpeicher, SchrankeMock, SchrankeDummy
 │       ├── test_kasse/          22 Tests
-│       └── test_api/            11 Tests der Schnittstelle (Server-Seite)
+│       └── test_api/            12 Tests der Schnittstelle (Server-Seite)
 ├── pico2_schranken/
 │   ├── pico2_schranken.ino      Kamera-Simulation, Anzeige, Admin-Panel, Verdrahtung der Objekte
 │   ├── platformio.ini           env:pico (Firmware) und env:native (Tests)
@@ -319,7 +319,7 @@ parksystem/
 │   └── test/
 │       ├── doubles/             SchrankeMock, KasseStub, KasseMock, KasseDummy, HttpStub, HttpMock, FakeUhr, FakeSpeicher, LogbuchMock
 │       ├── test_parkhaus/       25 Tests
-│       └── test_schnittstelle/  26 Tests der Schnittstelle (Client-Seite)
+│       └── test_schnittstelle/  28 Tests der Schnittstelle (Client-Seite)
 ├── schnittstellentest/          Black-Box-Tests der Kasse über HTTP (pytest + requests, A07-01)
 └── docs/
     ├── Testkonzept_Parksystem_v1.1.pdf
