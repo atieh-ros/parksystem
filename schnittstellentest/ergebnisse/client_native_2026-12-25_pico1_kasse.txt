@@ -1,4 +1,4 @@
-Rohdaten Client-Tests, 25.12.2026 22:30, Commit 951b910, Linux (Entwicklungsumgebung), PlatformIO Core 6.2.0, Unity 2.6.1, g++ 13.3.0
+Rohdaten Client-Tests (Stand 1.3.2), 25.12.2026 23:06, Commit 8c6e8bc, Linux (Entwicklungsumgebung), PlatformIO Core 6.2.0, Unity 2.6.1, g++ 13.3.0
 Collected 2 tests (test_api, test_kasse)
 
 Processing test_kasse in native environment
@@ -7,34 +7,35 @@ Building...
 
 
 Testing...
-test/test_kasse/test_kasse.cpp:247:test_tarif_angebrochene_viertelstunden:PASS
-test/test_kasse/test_kasse.cpp:248:test_tarif_karenzzeit_grenze:PASS
-test/test_kasse/test_kasse.cpp:249:test_tarif_ausfahrt_bis_ist_15_minuten_nach_zahlung:PASS
-test/test_kasse/test_kasse.cpp:250:test_TC03_40_minuten_kosten_chf_4_50_und_status_bezahlt:PASS
-test/test_kasse/test_kasse.cpp:251:test_TC10_25_minuten_kosten_chf_3_00_quittungsdaten:PASS
-test/test_kasse/test_kasse.cpp:252:test_status_offen_vor_der_zahlung:PASS
-test/test_kasse/test_kasse.cpp:253:test_status_unbekannt:PASS
-test/test_kasse/test_kasse.cpp:254:test_TC06_nach_16_minuten_abgelaufen_und_nachzahlung:PASS
-test/test_kasse/test_kasse.cpp:255:test_TC14_karenzzeit_14_30_gilt_noch:PASS
-test/test_kasse/test_kasse.cpp:256:test_TC14_karenzzeit_14_55_gilt_noch:PASS
-test/test_kasse/test_kasse.cpp:257:test_TC14_karenzzeit_genau_15_00_gilt_noch:PASS
-test/test_kasse/test_kasse.cpp:258:test_TC14_karenzzeit_15_10_abgelaufen:PASS
-test/test_kasse/test_kasse.cpp:259:test_TC18_betrag_aendert_sich_an_der_15_minuten_grenze:PASS
-test/test_kasse/test_kasse.cpp:260:test_zweite_zahlung_waehrend_karenzzeit_bucht_nichts:PASS
-test/test_kasse/test_kasse.cpp:261:test_ohne_uhrzeit_keine_zahlung:PASS
-test/test_kasse/test_kasse.cpp:262:test_TC11_kennzeichen_mit_sonderzeichen_wird_gefunden:PASS
-test/test_kasse/test_kasse.cpp:263:test_einfahrt_mit_falschen_parametern_wird_abgelehnt:PASS
-test/test_kasse/test_kasse.cpp:264:test_ausfahrt_entfernt_parkvorgang:PASS
-test/test_kasse/test_kasse.cpp:265:test_TC17_zahlungen_ueberstehen_neustart:PASS
-test/test_kasse/test_kasse.cpp:266:test_reset_loescht_alle_parkvorgaenge:PASS
-test/test_kasse/test_kasse.cpp:267:test_hoechstens_30_parkvorgaenge_aeltester_faellt_weg:PASS
-test/test_kasse/test_kasse.cpp:268:test_ausfahrtsschranke_oeffnet_und_schliesst_nach_5_sekunden:PASS
+test/test_kasse/test_kasse.cpp:261:test_tarif_angebrochene_viertelstunden:PASS
+test/test_kasse/test_kasse.cpp:262:test_tarif_karenzzeit_grenze:PASS
+test/test_kasse/test_kasse.cpp:263:test_tarif_ausfahrt_bis_ist_15_minuten_nach_zahlung:PASS
+test/test_kasse/test_kasse.cpp:264:test_TC03_40_minuten_kosten_chf_4_50_und_status_bezahlt:PASS
+test/test_kasse/test_kasse.cpp:265:test_TC10_25_minuten_kosten_chf_3_00_quittungsdaten:PASS
+test/test_kasse/test_kasse.cpp:266:test_status_offen_vor_der_zahlung:PASS
+test/test_kasse/test_kasse.cpp:267:test_status_unbekannt:PASS
+test/test_kasse/test_kasse.cpp:268:test_TC06_nach_16_minuten_abgelaufen_und_nachzahlung:PASS
+test/test_kasse/test_kasse.cpp:269:test_TC14_karenzzeit_14_30_gilt_noch:PASS
+test/test_kasse/test_kasse.cpp:270:test_TC14_karenzzeit_14_55_gilt_noch:PASS
+test/test_kasse/test_kasse.cpp:271:test_TC14_karenzzeit_genau_15_00_gilt_noch:PASS
+test/test_kasse/test_kasse.cpp:272:test_TC14_karenzzeit_15_10_abgelaufen:PASS
+test/test_kasse/test_kasse.cpp:273:test_TC18_betrag_aendert_sich_an_der_15_minuten_grenze:PASS
+test/test_kasse/test_kasse.cpp:274:test_zweite_zahlung_waehrend_karenzzeit_bucht_nichts:PASS
+test/test_kasse/test_kasse.cpp:275:test_ohne_uhrzeit_keine_zahlung:PASS
+test/test_kasse/test_kasse.cpp:276:test_TC11_kennzeichen_mit_sonderzeichen_wird_gefunden:PASS
+test/test_kasse/test_kasse.cpp:277:test_einfahrt_mit_falschen_parametern_wird_abgelehnt:PASS
+test/test_kasse/test_kasse.cpp:278:test_ausfahrt_entfernt_parkvorgang:PASS
+test/test_kasse/test_kasse.cpp:279:test_TC17_zahlungen_ueberstehen_neustart:PASS
+test/test_kasse/test_kasse.cpp:280:test_reset_loescht_alle_parkvorgaenge:PASS
+test/test_kasse/test_kasse.cpp:281:test_hoechstens_30_parkvorgaenge_aeltester_faellt_weg:PASS
+test/test_kasse/test_kasse.cpp:282:test_ausfahrtsschranke_oeffnet_und_schliesst_nach_5_sekunden:PASS
+test/test_kasse/test_kasse.cpp:283:test_F006_gleiche_einfahrt_nochmals_behaelt_zahlung:PASS
 
 -----------------------
-22 Tests 0 Failures 0 Ignored 
+23 Tests 0 Failures 0 Ignored 
 OK
 
------------------ native:test_kasse [PASSED] Took 0.34 seconds -----------------
+----------------- native:test_kasse [PASSED] Took 0.55 seconds -----------------
 
 Processing test_api in native environment
 --------------------------------------------------------------------------------
@@ -59,11 +60,11 @@ test/test_api/test_api.cpp:231:test_ausfahrt_reset_schranke:PASS
 12 Tests 0 Failures 0 Ignored 
 OK
 
------------------- native:test_api [PASSED] Took 0.33 seconds ------------------
+------------------ native:test_api [PASSED] Took 0.34 seconds ------------------
 
 =================================== SUMMARY ===================================
 Environment    Test        Status    Duration
 -------------  ----------  --------  ------------
-native         test_kasse  PASSED    00:00:00.344
-native         test_api    PASSED    00:00:00.335
-================= 34 test cases: 34 succeeded in 00:00:00.678 =================
+native         test_kasse  PASSED    00:00:00.545
+native         test_api    PASSED    00:00:00.341
+================= 35 test cases: 35 succeeded in 00:00:00.887 =================

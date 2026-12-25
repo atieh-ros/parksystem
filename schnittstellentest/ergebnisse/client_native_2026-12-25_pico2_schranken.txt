@@ -1,4 +1,4 @@
-Rohdaten Client-Tests, 25.12.2026 22:30, Commit 951b910, Linux (Entwicklungsumgebung), PlatformIO Core 6.2.0, Unity 2.6.1, g++ 13.3.0
+Rohdaten Client-Tests (Stand 1.3.2), 25.12.2026 23:06, Commit 8c6e8bc, Linux (Entwicklungsumgebung), PlatformIO Core 6.2.0, Unity 2.6.1, g++ 13.3.0
 Collected 2 tests (test_parkhaus, test_schnittstelle)
 
 Processing test_schnittstelle in native environment
@@ -7,109 +7,111 @@ Building...
 
 
 Testing...
-test/test_schnittstelle/test_schnittstelle.cpp:67:test_json_lesen_gueltig_und_typen:INFO: Ist: a="Text" (Text), b=42 (Zahl), c=true (Wahrheitswert), e=null, {} gültig; 42 als Text und "Text" als Wahrheitswert abgelehnt
-test/test_schnittstelle/test_schnittstelle.cpp:449:test_json_lesen_gueltig_und_typen:PASS
-test/test_schnittstelle/test_schnittstelle.cpp:67:test_json_lesen_ungueltig:INFO: Ist: 15 von 15 ungültigen Eingaben abgelehnt
-test/test_schnittstelle/test_schnittstelle.cpp:450:test_json_lesen_ungueltig:PASS
-test/test_schnittstelle/test_schnittstelle.cpp:67:test_json_text_escape_und_umlaute:INFO: Ist: geschrieben: "a\"b\\c\n"; gelesen \u00dc als "SG-Ü 1"
-test/test_schnittstelle/test_schnittstelle.cpp:451:test_json_text_escape_und_umlaute:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:67:test_J01_json_lesen_gueltig_und_typen:INFO: Ist: a="Text" (Text), b=42 (Zahl), c=true (Wahrheitswert), e=null, {} gültig; 42 als Text und "Text" als Wahrheitswert abgelehnt
+test/test_schnittstelle/test_schnittstelle.cpp:473:test_J01_json_lesen_gueltig_und_typen:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:67:test_J02_json_lesen_ungueltig:INFO: Ist: 15 von 15 ungültigen Eingaben abgelehnt
+test/test_schnittstelle/test_schnittstelle.cpp:474:test_J02_json_lesen_ungueltig:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:67:test_J03_json_text_escape_und_umlaute:INFO: Ist: geschrieben: "a\"b\\c\n"; gelesen \u00dc als "SG-Ü 1"
+test/test_schnittstelle/test_schnittstelle.cpp:475:test_J03_json_text_escape_und_umlaute:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C01_antwort_bezahlt:INFO: Ist: 200 -> Bezahlt, bezahltUm 1794199900, rappen 450
-test/test_schnittstelle/test_schnittstelle.cpp:452:test_C01_antwort_bezahlt:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:476:test_C01_antwort_bezahlt:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C02_antwort_offen_und_abgelaufen:INFO: Ist: 200 {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0} -> Offen
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C02_antwort_offen_und_abgelaufen:INFO: Ist: 200 {"kennzeichen":"ZH 123456","status":"abgelaufen","bezahlt":false,"bezahltUm":1794199900,"rappen":150} -> Abgelaufen
-test/test_schnittstelle/test_schnittstelle.cpp:453:test_C02_antwort_offen_und_abgelaufen:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:477:test_C02_antwort_offen_und_abgelaufen:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C03_404_kennzeichen_unbekannt:INFO: Ist: 404 {"fehler":"kennzeichen_unbekannt","meldung":"x","kennzeichen":"ZH 123456"} -> Unbekannt
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C03_404_kennzeichen_unbekannt:INFO: Ist: 404 {"fehler":"nicht_gefunden","meldung":"x"} -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C03_404_kennzeichen_unbekannt:INFO: Ist: 404 Nicht gefunden -> Fehler
-test/test_schnittstelle/test_schnittstelle.cpp:454:test_C03_404_kennzeichen_unbekannt:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:478:test_C03_404_kennzeichen_unbekannt:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C04_fehlercodes_400_403_500:INFO: Ist: 400 {"fehler":"parameter","feld":"kz","meldung":"x"} -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C04_fehlercodes_400_403_500:INFO: Ist: 403 {"fehler":"key","meldung":"x"} -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C04_fehlercodes_400_403_500:INFO: Ist: 500 (leer) -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C04_fehlercodes_400_403_500:INFO: Ist: 503 Service Unavailable -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C04_fehlercodes_400_403_500:INFO: Ist: 500 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1794199900,"rappen":450} -> Fehler
-test/test_schnittstelle/test_schnittstelle.cpp:455:test_C04_fehlercodes_400_403_500:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:479:test_C04_fehlercodes_400_403_500:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C05_kein_gueltiges_json:INFO: Ist: 200 status=bezahlt\nbezahlt=1794199900\nrappen=450\n -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C05_kein_gueltiges_json:INFO: Ist: 200 <html>bezahlt</html> -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C05_kein_gueltiges_json:INFO: Ist: 200 (leer) -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C05_kein_gueltiges_json:INFO: Ist: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bez -> Fehler
-test/test_schnittstelle/test_schnittstelle.cpp:456:test_C05_kein_gueltiges_json:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:480:test_C05_kein_gueltiges_json:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C06_feld_fehlt:INFO: Ist: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahltUm":1794199900,"rappen":450} -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C06_feld_fehlt:INFO: Ist: 200 {"status":"bezahlt","bezahlt":true,"bezahltUm":1794199900,"rappen":450} -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C06_feld_fehlt:INFO: Ist: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"rappen":450} -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C06_feld_fehlt:INFO: Ist: 200 {"kennzeichen":"ZH 123456","bezahlt":true,"bezahltUm":1794199900,"rappen":450} -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C06_feld_fehlt:INFO: Ist: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1794199900} -> Fehler
-test/test_schnittstelle/test_schnittstelle.cpp:457:test_C06_feld_fehlt:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:481:test_C06_feld_fehlt:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C07_falscher_datentyp:INFO: Ist: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":"true","bezahltUm":1794199900,"rappen":450} -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C07_falscher_datentyp:INFO: Ist: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":"1794199900","rappen":450} -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C07_falscher_datentyp:INFO: Ist: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":1,"bezahltUm":1794199900,"rappen":450} -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C07_falscher_datentyp:INFO: Ist: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1794199900,"rappen":-5} -> Fehler
-test/test_schnittstelle/test_schnittstelle.cpp:458:test_C07_falscher_datentyp:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:482:test_C07_falscher_datentyp:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C08_widerspruechliche_oder_unbekannte_werte:INFO: Ist: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":false,"bezahltUm":1794199900,"rappen":450} -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C08_widerspruechliche_oder_unbekannte_werte:INFO: Ist: 200 {"kennzeichen":"ZH 123456","status":"offen","bezahlt":true,"bezahltUm":1794199900,"rappen":450} -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C08_widerspruechliche_oder_unbekannte_werte:INFO: Ist: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":0,"rappen":450} -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C08_widerspruechliche_oder_unbekannte_werte:INFO: Ist: 200 {"kennzeichen":"ZH 123456","status":"vielleicht","bezahlt":false,"bezahltUm":0,"rappen":0} -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C08_widerspruechliche_oder_unbekannte_werte:INFO: Ist: 200 {"kennzeichen":"ZH 123456","status":"BEZAHLT","bezahlt":true,"bezahltUm":1794199900,"rappen":450} -> Fehler
-test/test_schnittstelle/test_schnittstelle.cpp:459:test_C08_widerspruechliche_oder_unbekannte_werte:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:483:test_C08_widerspruechliche_oder_unbekannte_werte:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C09_antwort_fuer_anderes_kennzeichen:INFO: Ist: 200 {"kennzeichen":"ZH 999999","status":"bezahlt","bezahlt":true,"bezahltUm":1794199900,"rappen":450} -> Fehler
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C09_antwort_fuer_anderes_kennzeichen:INFO: Ist: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1794199900,"rappen":450} -> Bezahlt
-test/test_schnittstelle/test_schnittstelle.cpp:460:test_C09_antwort_fuer_anderes_kennzeichen:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:484:test_C09_antwort_fuer_anderes_kennzeichen:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C10_zusaetzliche_felder_werden_ignoriert:INFO: Ist: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1794199900,"rappen":450,"zahlart":"TWINT","version":"1.4.0"} -> Bezahlt
-test/test_schnittstelle/test_schnittstelle.cpp:461:test_C10_zusaetzliche_felder_werden_ignoriert:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:485:test_C10_zusaetzliche_felder_werden_ignoriert:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C11_keine_antwort_timeout:INFO: Ist: -1 (leer) -> NichtErreichbar
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C11_keine_antwort_timeout:INFO: Ist: -11 (leer) -> NichtErreichbar
-test/test_schnittstelle/test_schnittstelle.cpp:462:test_C11_keine_antwort_timeout:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:486:test_C11_keine_antwort_timeout:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C12_bestaetigung_schranke:INFO: Ist: 200 {"ok":true,"offen":true} -> bestätigt
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C12_bestaetigung_schranke:INFO: Ist: 200 {"ok":false} -> nicht bestätigt
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C12_bestaetigung_schranke:INFO: Ist: 200 ok\n -> nicht bestätigt
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C12_bestaetigung_schranke:INFO: Ist: 200 {"ok":"true"} -> nicht bestätigt
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C12_bestaetigung_schranke:INFO: Ist: 500 {"ok":true} -> nicht bestätigt
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C12_bestaetigung_schranke:INFO: Ist: -11 (leer) -> nicht bestätigt
-test/test_schnittstelle/test_schnittstelle.cpp:463:test_C12_bestaetigung_schranke:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:487:test_C12_bestaetigung_schranke:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C13_status_anfrage_laut_spezifikation:INFO: Ist: GET /api/status?kz=SG-%C3%9C%201&key=m450-parksystem
-test/test_schnittstelle/test_schnittstelle.cpp:464:test_C13_status_anfrage_laut_spezifikation:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:488:test_C13_status_anfrage_laut_spezifikation:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C14_einfahrt_anfrage_mit_json_body:INFO: Ist: POST /api/einfahrt?key=m450-parksystem Body {"kennzeichen":"ZH \"1\"","einfahrt":1794200000}
-test/test_schnittstelle/test_schnittstelle.cpp:465:test_C14_einfahrt_anfrage_mit_json_body:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:489:test_C14_einfahrt_anfrage_mit_json_body:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C15_einfahrt_ohne_bestaetigung_wird_spaeter_nachgeliefert:INFO: Ist: Einfahrt geöffnet; nach 1. Meldung (500): 1 POST /api/einfahrt, übermittelt=nein; nach 2 s (200): 2 POST /api/einfahrt, übermittelt=ja
-test/test_schnittstelle/test_schnittstelle.cpp:466:test_C15_einfahrt_ohne_bestaetigung_wird_spaeter_nachgeliefert:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:490:test_C15_einfahrt_ohne_bestaetigung_wird_spaeter_nachgeliefert:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C16_bezahlt_schranke_oeffnet_und_ausfahrt_wird_gemeldet:INFO: Ist: Kasse antwortet /api/status: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1794199900,"rappen":450}; /api/schranke: 200 {"ok":true}; /api/ausfahrt: 200 {"ok":true} -> Ausfahrt geöffnet «Gute Fahrt! Schranke offen.», Anfragen: GET /api/status, POST /api/schranke, POST /api/ausfahrt
-test/test_schnittstelle/test_schnittstelle.cpp:467:test_C16_bezahlt_schranke_oeffnet_und_ausfahrt_wird_gemeldet:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:491:test_C16_bezahlt_schranke_oeffnet_und_ausfahrt_wird_gemeldet:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C17_nicht_bezahlt_bleibt_zu_ohne_wiederholung:INFO: Ist: Kasse antwortet /api/status: 200 {"kennzeichen":"ZH 123456","status":"offen","bezahlt":false,"bezahltUm":0,"rappen":0} -> Ausfahrt zu «Parkgebühr nicht bezahlt. Bitte zum Automaten.», Anfragen: GET /api/status
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C17_nicht_bezahlt_bleibt_zu_ohne_wiederholung:INFO: Ist: Kasse antwortet /api/status: 200 {"kennzeichen":"ZH 123456","status":"abgelaufen","bezahlt":false,"bezahltUm":1794199900,"rappen":150} -> Ausfahrt zu «Parkgebühr nicht bezahlt. Bitte zum Automaten.», Anfragen: GET /api/status
-test/test_schnittstelle/test_schnittstelle.cpp:468:test_C17_nicht_bezahlt_bleibt_zu_ohne_wiederholung:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:492:test_C17_nicht_bezahlt_bleibt_zu_ohne_wiederholung:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C18_fehlercode_der_kasse_bleibt_zu_mit_systemmeldung:INFO: Ist: Kasse antwortet /api/status: 400 {"fehler":"x","meldung":"x"} -> Ausfahrt zu «System nicht verfügbar. Bitte Hilfeknopf drücken.», Anfragen: GET /api/status
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C18_fehlercode_der_kasse_bleibt_zu_mit_systemmeldung:INFO: Ist: Kasse antwortet /api/status: 403 {"fehler":"x","meldung":"x"} -> Ausfahrt zu «System nicht verfügbar. Bitte Hilfeknopf drücken.», Anfragen: GET /api/status
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C18_fehlercode_der_kasse_bleibt_zu_mit_systemmeldung:INFO: Ist: Kasse antwortet /api/status: 404 {"fehler":"x","meldung":"x"} -> Ausfahrt zu «System nicht verfügbar. Bitte Hilfeknopf drücken.», Anfragen: GET /api/status
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C18_fehlercode_der_kasse_bleibt_zu_mit_systemmeldung:INFO: Ist: Kasse antwortet /api/status: 405 {"fehler":"x","meldung":"x"} -> Ausfahrt zu «System nicht verfügbar. Bitte Hilfeknopf drücken.», Anfragen: GET /api/status
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C18_fehlercode_der_kasse_bleibt_zu_mit_systemmeldung:INFO: Ist: Kasse antwortet /api/status: 500 {"fehler":"x","meldung":"x"} -> Ausfahrt zu «System nicht verfügbar. Bitte Hilfeknopf drücken.», Anfragen: GET /api/status
-test/test_schnittstelle/test_schnittstelle.cpp:469:test_C18_fehlercode_der_kasse_bleibt_zu_mit_systemmeldung:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:493:test_C18_fehlercode_der_kasse_bleibt_zu_mit_systemmeldung:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C19_ungueltige_antwort_bleibt_zu_mit_systemmeldung:INFO: Ist: Kasse antwortet /api/status: 200 status=bezahlt\n -> Ausfahrt zu «System nicht verfügbar. Bitte Hilfeknopf drücken.», Anfragen: GET /api/status
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C19_ungueltige_antwort_bleibt_zu_mit_systemmeldung:INFO: Ist: Kasse antwortet /api/status: 200 {"bezahlt":true} -> Ausfahrt zu «System nicht verfügbar. Bitte Hilfeknopf drücken.», Anfragen: GET /api/status
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C19_ungueltige_antwort_bleibt_zu_mit_systemmeldung:INFO: Ist: Kasse antwortet /api/status: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":"true","bezahltUm":1,"rappen":1} -> Ausfahrt zu «System nicht verfügbar. Bitte Hilfeknopf drücken.», Anfragen: GET /api/status
-test/test_schnittstelle/test_schnittstelle.cpp:470:test_C19_ungueltige_antwort_bleibt_zu_mit_systemmeldung:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:494:test_C19_ungueltige_antwort_bleibt_zu_mit_systemmeldung:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C20_timeout_bleibt_zu_danach_wieder_normal:INFO: Ist: Kasse antwortet /api/status: -11 (leer) -> Ausfahrt zu «System nicht verfügbar. Bitte Hilfeknopf drücken.», Anfragen: GET /api/status
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C20_timeout_bleibt_zu_danach_wieder_normal:INFO: Ist: Kasse antwortet /api/status: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1794199900,"rappen":450}; /api/schranke: 200 {"ok":true}; /api/ausfahrt: 200 {"ok":true} -> Ausfahrt geöffnet «Gute Fahrt! Schranke offen.», Anfragen: GET /api/status, POST /api/schranke, POST /api/ausfahrt
-test/test_schnittstelle/test_schnittstelle.cpp:471:test_C20_timeout_bleibt_zu_danach_wieder_normal:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:495:test_C20_timeout_bleibt_zu_danach_wieder_normal:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C21_pico1_nicht_gemeldet_keine_anfrage:INFO: Ist: Ausfahrt zu «System nicht verfügbar. Bitte Hilfeknopf drücken.», Anfragen: keine
-test/test_schnittstelle/test_schnittstelle.cpp:472:test_C21_pico1_nicht_gemeldet_keine_anfrage:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:496:test_C21_pico1_nicht_gemeldet_keine_anfrage:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C22_kasse_kennt_fahrzeug_nicht_einfahrt_wird_nachgeliefert:INFO: Ist: Kasse antwortet /api/status: 404 {"fehler":"kennzeichen_unbekannt","meldung":"x","kennzeichen":"ZH 123456"} -> Ausfahrt zu «Parkgebühr nicht bezahlt. Bitte zum Automaten.», Anfragen: GET /api/status
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C22_kasse_kennt_fahrzeug_nicht_einfahrt_wird_nachgeliefert:INFO: Ist: danach: POST /api/einfahrt Body {"kennzeichen":"ZH 123456","einfahrt":1794200000} (Einfahrtszeit 1794200000 = ursprüngliche)
-test/test_schnittstelle/test_schnittstelle.cpp:473:test_C22_kasse_kennt_fahrzeug_nicht_einfahrt_wird_nachgeliefert:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:497:test_C22_kasse_kennt_fahrzeug_nicht_einfahrt_wird_nachgeliefert:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C23_bezahlt_aber_schranke_nicht_bestaetigt_bleibt_offen:INFO: Ist: Kasse antwortet /api/status: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1794199900,"rappen":450}; /api/schranke: 500 (leer) -> Ausfahrt zu «System nicht verfügbar. Bitte Hilfeknopf drücken.», Anfragen: GET /api/status, POST /api/schranke
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C23_bezahlt_aber_schranke_nicht_bestaetigt_bleibt_offen:INFO: Ist: Kasse antwortet /api/status: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1794199900,"rappen":450}; /api/schranke: 200 {"ok":false} -> Ausfahrt zu «System nicht verfügbar. Bitte Hilfeknopf drücken.», Anfragen: GET /api/status, POST /api/schranke
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C23_bezahlt_aber_schranke_nicht_bestaetigt_bleibt_offen:INFO: Ist: Kasse antwortet /api/status: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1794199900,"rappen":450}; /api/schranke: 200 ok\n -> Ausfahrt zu «System nicht verfügbar. Bitte Hilfeknopf drücken.», Anfragen: GET /api/status, POST /api/schranke
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C23_bezahlt_aber_schranke_nicht_bestaetigt_bleibt_offen:INFO: Ist: Kasse antwortet /api/status: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1794199900,"rappen":450}; /api/schranke: -11 (leer) -> Ausfahrt zu «System nicht verfügbar. Bitte Hilfeknopf drücken.», Anfragen: GET /api/status, POST /api/schranke
-test/test_schnittstelle/test_schnittstelle.cpp:474:test_C23_bezahlt_aber_schranke_nicht_bestaetigt_bleibt_offen:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:498:test_C23_bezahlt_aber_schranke_nicht_bestaetigt_bleibt_offen:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C24_ausfahrt_meldung_laut_spezifikation_auch_ohne_antwort:INFO: Ist: Kasse antwortet /api/status: 200 {"kennzeichen":"ZH 123456","status":"bezahlt","bezahlt":true,"bezahltUm":1794199900,"rappen":450}; /api/schranke: 200 {"ok":true}; /api/ausfahrt: -11 (leer) -> Ausfahrt geöffnet «Gute Fahrt! Schranke offen.», Anfragen: GET /api/status, POST /api/schranke, POST /api/ausfahrt
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C24_ausfahrt_meldung_laut_spezifikation_auch_ohne_antwort:INFO: Ist: POST /api/ausfahrt?key=m450-parksystem Body {"kennzeichen":"ZH 123456"}, keine Antwort -> Ausfahrt trotzdem abgeschlossen
-test/test_schnittstelle/test_schnittstelle.cpp:475:test_C24_ausfahrt_meldung_laut_spezifikation_auch_ohne_antwort:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:499:test_C24_ausfahrt_meldung_laut_spezifikation_auch_ohne_antwort:PASS
 test/test_schnittstelle/test_schnittstelle.cpp:67:test_C25_reset_nur_bei_bestaetigung_erfolgreich:INFO: Ist: 200 {"ok":true} -> Reset ok; 500 (leer) -> nicht bestätigt; 200 ok\n -> nicht bestätigt; -11 (leer) -> nicht bestätigt
-test/test_schnittstelle/test_schnittstelle.cpp:476:test_C25_reset_nur_bei_bestaetigung_erfolgreich:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:500:test_C25_reset_nur_bei_bestaetigung_erfolgreich:PASS
+test/test_schnittstelle/test_schnittstelle.cpp:67:test_C26_abgelehnte_einfahrt_blockiert_andere_nicht:INFO: Ist: POST /api/einfahrt nacheinander für: SO 1001, SO 1002, SO 1001, SO 1001; SO 1001 übermittelt=nein, SO 1002 übermittelt=ja
+test/test_schnittstelle/test_schnittstelle.cpp:501:test_C26_abgelehnte_einfahrt_blockiert_andere_nicht:PASS
 
 -----------------------
-28 Tests 0 Failures 0 Ignored 
+29 Tests 0 Failures 0 Ignored 
 OK
 
-------------- native:test_schnittstelle [PASSED] Took 0.37 seconds -------------
+------------- native:test_schnittstelle [PASSED] Took 0.85 seconds -------------
 
 Processing test_parkhaus in native environment
 --------------------------------------------------------------------------------
@@ -147,11 +149,11 @@ test/test_parkhaus/test_parkhaus.cpp:407:test_hilfeknopf_wird_protokolliert:PASS
 25 Tests 0 Failures 0 Ignored 
 OK
 
---------------- native:test_parkhaus [PASSED] Took 0.33 seconds ---------------
+--------------- native:test_parkhaus [PASSED] Took 0.36 seconds ---------------
 
 =================================== SUMMARY ===================================
 Environment    Test                Status    Duration
 -------------  ------------------  --------  ------------
-native         test_schnittstelle  PASSED    00:00:00.371
-native         test_parkhaus       PASSED    00:00:00.331
-================= 53 test cases: 53 succeeded in 00:00:00.702 =================
+native         test_schnittstelle  PASSED    00:00:00.853
+native         test_parkhaus       PASSED    00:00:00.363
+================= 54 test cases: 54 succeeded in 00:00:01.216 =================
