@@ -122,3 +122,58 @@ class LogbuchMock : public Logbuch {
   }
   void neuBeginnen() override { eintraege.clear(); }
 };
+
+// ---------- Stub: HTTP-Verbindung zur Kasse (A07-01, Client-Seite) ----------
+// Liefert pro Endpunkt eine im Test fest eingestellte HTTP-Antwort (Statuscode + Body).
+// Damit lassen sich Antworten der Kasse nachstellen, die mit dem echten Pico 1 kaum
+// vorkommen: Fehlercodes, kaputtes JSON, fehlende Felder, Timeout.
+#include <map>
+#include "logik/kassen_client.h"
+
+class HttpStub : public HttpVerbindung {
+ public:
+  // Schlüssel = Pfad ohne Query, z.B. "/api/status"
+  std::map<std::string, HttpErgebnis> antworten;
+  HttpErgebnis standard = {200, "{\"ok\":true}"};
+
+  void antwort(const std::string& endpunkt, int code, const std::string& body) { antworten[endpunkt] = {code, body}; }
+
+  HttpErgebnis get(const std::string& pfad) override { return antwortFuer(pfad); }
+  HttpErgebnis post(const std::string& pfad, const std::string&) override { return antwortFuer(pfad); }
+
+ protected:
+  HttpErgebnis antwortFuer(const std::string& pfad) {
+    std::string ohneQuery = pfad.substr(0, pfad.find('?'));
+    auto it = antworten.find(ohneQuery);
+    return it == antworten.end() ? standard : it->second;
+  }
+};
+
+// ---------- Mock: HTTP-Verbindung zur Kasse ----------
+// Wie der Stub, merkt sich aber jede Anfrage. Damit prüft der Test, ob Pico 2 die Anfragen
+// so schickt, wie es die Spezifikation verlangt (Methode, Pfad, Parameter, JSON-Body).
+class HttpMock : public HttpStub {
+ public:
+  struct Anfrage {
+    std::string methode;
+    std::string pfad;
+    std::string body;
+  };
+  std::vector<Anfrage> anfragen;
+
+  HttpErgebnis get(const std::string& pfad) override {
+    anfragen.push_back({"GET", pfad, ""});
+    return antwortFuer(pfad);
+  }
+  HttpErgebnis post(const std::string& pfad, const std::string& body) override {
+    anfragen.push_back({"POST", pfad, body});
+    return antwortFuer(pfad);
+  }
+  int anzahl(const std::string& methode, const std::string& endpunkt) const {
+    int n = 0;
+    for (const Anfrage& a : anfragen) {
+      if (a.methode == methode && a.pfad.substr(0, a.pfad.find('?')) == endpunkt) n++;
+    }
+    return n;
+  }
+};

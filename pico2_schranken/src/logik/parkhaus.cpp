@@ -56,9 +56,28 @@ Ergebnis Parkhaus::ausfahrt(const std::string& kennzeichenRoh) {
   if (i < 0) return {false, MSG_UNLESBAR, true};
 
   if (!kasse_.erreichbar()) return {false, MSG_SYSTEM_AUS, true};  // TC-13
+  // Verhalten der Schranke je nach Antwort der Kasse: Spezifikation A07-01, Kapitel 2.6.
+  // In allen Fällen ausser «bezahlt» bleibt die Schranke zu. Die Anfrage wird nicht
+  // wiederholt: der Gast kann die Ausfahrt erneut auslösen oder den Hilfeknopf drücken.
   KassenAuskunft auskunft = kasse_.status(kz);
-  if (auskunft.status == Bezahlstatus::NichtErreichbar) return {false, MSG_SYSTEM_AUS, true};
-  if (auskunft.status != Bezahlstatus::Bezahlt) return {false, MSG_NICHT_BEZAHLT, true};
+  switch (auskunft.status) {
+    case Bezahlstatus::Bezahlt:
+      break;
+    case Bezahlstatus::Offen:
+    case Bezahlstatus::Abgelaufen:
+      return {false, MSG_NICHT_BEZAHLT, true};
+    case Bezahlstatus::Unbekannt:
+      // Die Kasse kennt das Fahrzeug nicht (z.B. Daten von Pico 1 verloren). Einfahrt erneut
+      // melden, damit der Gast an der Kasse bezahlen kann.
+      offene_[i].sync = false;
+      speicher_.offeneSpeichern(offene_);
+      syncSofort_ = true;
+      return {false, MSG_NICHT_BEZAHLT, true};
+    case Bezahlstatus::NichtErreichbar:
+    case Bezahlstatus::Fehler:
+    default:
+      return {false, MSG_SYSTEM_AUS, true};
+  }
 
   // Zuerst öffnen, erst danach archivieren: geht der Befehl verloren, bleibt der Parkvorgang offen
   if (!ausfahrt_.oeffnen()) return {false, MSG_SYSTEM_AUS, true};

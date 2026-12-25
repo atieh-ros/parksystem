@@ -10,8 +10,8 @@
   Pico 2 spannt das Test-WLAN auf (Access Point, IP 192.168.42.1).
   Pico 1 (Kasse) verbindet sich damit und meldet sich regelmässig über /api/hello.
 
-  Aufbau (Branch testdoubles):
-    src/logik/    Logik ohne Hardware (Parkhaus, Kennzeichen, Schnittstellen), automatisch getestet
+  Aufbau:
+    src/logik/    Logik ohne Hardware (Parkhaus, KassenClient, JSON, Kennzeichen), automatisch getestet
     src/adapter/  produktive Implementierungen der Schnittstellen (Servo, HTTP, LittleFS, millis)
     dieser Sketch Weboberfläche und Verdrahtung der Objekte (Dependency Injection)
 
@@ -27,7 +27,9 @@
 #include "src/logik/parkhaus.h"
 #include "src/adapter/pico_uhr.h"
 #include "src/adapter/servo_schranke.h"
-#include "src/adapter/http_kasse.h"
+#include "src/logik/kassen_client.h"
+#include "src/logik/json.h"
+#include "src/adapter/pico_http.h"
 #include "src/adapter/flash_speicher.h"
 #include "src/adapter/textfelder.h"
 
@@ -35,7 +37,7 @@
 const char* WLAN_SSID = "Parksystem-TEST";
 const char* WLAN_PASSWORT = "parken2026";
 const char* API_KEY = "m450-parksystem";
-const char* FIRMWARE_VERSION = "1.2.1";
+const char* FIRMWARE_VERSION = "1.3.0";
 const int KAPAZITAET = 5;
 const char* ADMIN_BENUTZER = "betreiber1";
 const char* ADMIN_PASSWORT = "Park2026!";
@@ -62,7 +64,8 @@ WebServer server(80);
 PicoUhr uhr;
 ServoSchranke servoEinfahrt("Einfahrt", PIN_SERVO_EINFAHRT, WINKEL_ZU, WINKEL_OFFEN);
 ServoSchranke servoAusfahrt("Ausfahrt", PIN_SERVO_AUSFAHRT, WINKEL_ZU, WINKEL_OFFEN);
-HttpKasse kasse(API_KEY, uhr);
+PicoHttp http(uhr);
+KassenClient kasse(http, uhr, API_KEY);
 KassenSchranke kassenSchranke(kasse, &servoAusfahrt);
 FlashSpeicher speicher;
 FlashLogbuch logbuch(uhr);
@@ -112,22 +115,6 @@ String html(const String& s) {
     else if (c == '"') r += "&quot;";
     else if (c == '\'') r += "&#39;";
     else r += c;
-  }
-  return r;
-}
-
-String json(const String& s) {
-  String r;
-  for (unsigned int i = 0; i < s.length(); i++) {
-    char c = s[i];
-    if (c == '"' || c == '\\') {
-      r += '\\';
-      r += c;
-    } else if ((uint8_t)c < 0x20) {
-      r += ' ';
-    } else {
-      r += c;
-    }
   }
   return r;
 }
@@ -249,7 +236,7 @@ String kopf(const String& titel) {
 String navigation() {
   String h = "<nav><a href='/'>Kamera-Simulation</a><a href='/anzeige'>Anzeige</a><a href='/admin'>Admin-Panel</a>";
   if (kasse.bekannt()) {
-    h += "<a href='http://" + kasse.ip().toString() + "/'>Kasse (Pico 1)</a>";
+    h += "<a href='http://" + http.ip().toString() + "/'>Kasse (Pico 1)</a>";
   }
   h += "</nav>";
   return h;
@@ -261,7 +248,7 @@ String fuss() {
   h += " · Uhrzeit ";
   h += aktuelleUhrzeitText();
   h += " · Pico 1: ";
-  if (kasse.erreichbar()) h += "verbunden (" + kasse.ip().toString() + ")";
+  if (kasse.erreichbar()) h += "verbunden (" + http.ip().toString() + ")";
   else h += "nicht erreichbar";
   h += "</footer>";
   if (!uhr.gueltig) {
@@ -419,7 +406,7 @@ String adminStatus() {
   h += "<section class='karte'><h2>Status</h2><div id='anzeige' class='" + anzeigeKlasse(false) + "'>" + anzeigeText() + "</div>";
   h += "<p>Angemeldet als <b>" + String(ADMIN_BENUTZER) + "</b> · <a href='/admin/logout'>Abmelden</a></p>";
   h += "<p>Uhrzeit: " + aktuelleUhrzeitText() + "<br>Kasse (Pico 1): ";
-  if (kasse.erreichbar()) h += "verbunden, " + kasse.ip().toString();
+  if (kasse.erreichbar()) h += "verbunden, " + http.ip().toString();
   else h += "nicht erreichbar";
   h += "</p></section>";
   return h;
@@ -545,9 +532,9 @@ void apiState() {
   j += parkhaus.einfahrtOffen() ? "true" : "false";
   j += ",\"aus\":";
   j += parkhaus.ausfahrtOffen() ? "true" : "false";
-  j += ",\"dispEin\":\"" + json(displayText(displayEin, true)) + "\"";
+  j += ",\"dispEin\":" + ard(json::text(std_(displayText(displayEin, true))));
   j += ",\"klEin\":\"" + displayKlasse(displayEin, true) + "\"";
-  j += ",\"dispAus\":\"" + json(displayText(displayAus, false)) + "\"";
+  j += ",\"dispAus\":" + ard(json::text(std_(displayText(displayAus, false))));
   j += ",\"klAus\":\"" + displayKlasse(displayAus, false) + "\"}";
   server.send(200, "application/json; charset=utf-8", j);
 }
@@ -565,20 +552,24 @@ void apiSetTime() {
 // Pico 1 meldet sich: IP merken und Uhrzeit abgleichen
 void apiHello() {
   if (server.arg("key") != API_KEY) {
-    server.send(403, "text/plain", "fehler=key\n");
+    server.send(403, "application/json; charset=utf-8",
+                "{\"fehler\":\"key\",\"meldung\":\"API-Key fehlt oder ist falsch\"}");
     return;
   }
   IPAddress ip = server.client().remoteIP();
-  if (!kasse.bekannt() || ip != kasse.ip()) {
+  if (!kasse.bekannt() || ip != http.ip()) {
     Serial.println("Pico 1 (Kasse) gefunden: " + ip.toString());
   }
-  kasse.gemeldet(ip);
+  http.setzeIp(ip);
+  kasse.gemeldet();
   // Nach einem Neustart von Pico 2 die Uhrzeit von Pico 1 zurückholen
   if (!uhr.gueltig && server.arg("ok") == "1") {
     uhr.setzen(server.arg("t"), server.arg("tz"));
   }
-  String a = "ok=" + String(uhr.gueltig ? "1" : "0") + "\nt=" + String(uhr.jetzt()) + "\ntz=" + String(uhr.tzMinuten) + "\n";
-  server.send(200, "text/plain", a);
+  // Spezifikation 2.5: {"ok":true,"uhrGueltig":true,"t":1794200000,"tz":60}
+  std::string a = "{\"ok\":true,\"uhrGueltig\":" + json::wahrheitswert(uhr.gueltig) +
+                  ",\"t\":" + json::zahl(uhr.jetzt()) + ",\"tz\":" + json::zahl(uhr.tzMinuten) + "}";
+  server.send(200, "application/json; charset=utf-8", ard(a));
 }
 
 // ---------- Setup und Loop ----------
@@ -633,7 +624,7 @@ void seriellerStatus() {
     Serial.println("WLAN " + String(WLAN_SSID) + ", Kamera-Simulation unter " + String(KAMERA_URL));
     Serial.println("LittleFS: " + String(fsOk ? "ok" : "nicht verfügbar") + ", " + anzeigeText() +
                    ", Uhrzeit: " + aktuelleUhrzeitText() +
-                   ", Pico 1: " + (kasse.erreichbar() ? kasse.ip().toString() : String("nicht erreichbar")));
+                   ", Pico 1: " + (kasse.erreichbar() ? http.ip().toString() : String("nicht erreichbar")));
   }
   warVerbunden = verbunden;
 }

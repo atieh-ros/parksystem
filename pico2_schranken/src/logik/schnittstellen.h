@@ -27,7 +27,15 @@ class Uhr {
   virtual uint32_t millisekunden() const = 0;
 };
 
-enum class Bezahlstatus { Bezahlt, Offen, Abgelaufen, Unbekannt, NichtErreichbar };
+// Antwort der Kasse auf GET /api/status, ausgewertet (A07-01, Spezifikation 2.4)
+enum class Bezahlstatus {
+  Bezahlt,          // 200, bezahlt=true: Schranke darf öffnen
+  Offen,            // 200, status=offen
+  Abgelaufen,       // 200, status=abgelaufen (Karenzzeit vorbei)
+  Unbekannt,        // 404 kennzeichen_unbekannt: die Kasse kennt das Fahrzeug nicht
+  NichtErreichbar,  // keine Antwort (Timeout, keine Verbindung, Pico 1 nicht gemeldet)
+  Fehler            // Fehlercode (400, 403, 500, ...) oder ungültige Antwort (kein JSON, Feld fehlt, ...)
+};
 
 struct KassenAuskunft {
   Bezahlstatus status;
@@ -35,7 +43,8 @@ struct KassenAuskunft {
   int32_t rappen;      // Summe aller Zahlungen
 };
 
-// Kommunikation mit der Kasse (Pico 1) über WLAN / HTTP. Auf dem Pico: HttpKasse.
+// Kommunikation mit der Kasse (Pico 1) über WLAN / HTTP. Auf dem Pico: KassenClient
+// (src/logik/kassen_client.h) mit dem HTTP-Adapter PicoHttp.
 class Kasse {
  public:
   virtual ~Kasse() {}
