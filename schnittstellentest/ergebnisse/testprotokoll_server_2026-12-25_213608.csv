@@ -1,0 +1,136 @@
+﻿ID;Testfall;Erwartet;Tatsächlich;Status;Dauer (s)
+S-01;Einfahrt melden;"200, {""ok"":true,""kennzeichen"":""ZH 123456""}";POST /api/einfahrt → 200 ok=true;bestanden;0.04
+S-02;Status: eingefahren, aber nicht bezahlt;"200, status ""offen"", bezahlt false, bezahltUm 0, rappen 0";"POST /api/einfahrt → 200 ok=true
+GET /api/status?kz=ZH 123456 → 200 status=offen";bestanden;0.09
+S-03;Status: bezahlt;"200, status ""bezahlt"", bezahlt true, bezahltUm > 0, rappen 150";"POST /api/einfahrt → 200 ok=true
+GET /api/status?kz=ZH 123456 → 200 status=offen
+Zahlung über Weboberfläche ZH 123456: CHF 1.50 → 303
+GET /api/status?kz=ZH 123456 → 200 status=bezahlt";bestanden;0.24
+S-04;Ausfahrt melden;200 ok=true, danach Status 404 kennzeichen_unbekannt;"POST /api/einfahrt → 200 ok=true
+POST /api/ausfahrt → 200 ok=true
+GET /api/status?kz=ZH 123456 → 404 fehler=kennzeichen_unbekannt";bestanden;0.08
+S-05;Reset;"200 {""ok"":true}, danach beide Kennzeichen 404";"POST /api/einfahrt → 200 ok=true
+POST /api/einfahrt → 200 ok=true
+POST /api/reset → 200 ok=true
+GET /api/status?kz=ZH 123456 → 404 fehler=kennzeichen_unbekannt
+GET /api/status?kz=GR 1 → 404 fehler=kennzeichen_unbekannt";bestanden;0.23
+S-06;Ausfahrtsschranke öffnen;"200 {""ok"":true,""offen"":true}; Servo öffnet und schliesst nach 5 s (von Auge, siehe Protokoll 5.1)";POST /api/schranke → 200 ok=true;bestanden;0.02
+S-07;Status für ein unbekanntes Kennzeichen;"404, fehler ""kennzeichen_unbekannt"", kennzeichen ""ZH 999999""";GET /api/status?kz=ZH 999999 → 404 fehler=kennzeichen_unbekannt;bestanden;0.02
+S-08;Status ohne Parameter kz;"400, fehler ""parameter"", feld ""kz""";GET /api/status → 400 fehler=parameter;bestanden;0.02
+S-09;Status mit leerem kz bzw. nur Leerzeichen;"beide 400, fehler ""parameter"", feld ""kz""";"GET /api/status?kz= → 400 fehler=parameter
+GET /api/status?kz=    → 400 fehler=parameter";bestanden;0.06
+S-10;Status und Einfahrt mit falschem bzw. ohne API-Key;"alle drei 403 fehler ""key"", Einfahrt wurde nicht gespeichert (danach 404)";"GET /api/status?kz=ZH 123456 (key ='falsch') → 403 fehler=key
+GET /api/status?kz=ZH 123456 (key fehlt) → 403 fehler=key
+POST /api/einfahrt (key ='falsch') → 403 fehler=key
+GET /api/status?kz=ZH 123456 → 404 fehler=kennzeichen_unbekannt";bestanden;0.08
+S-11;Falsche HTTP-Methode;"alle 405 fehler ""methode"", Header Allow: GET bzw. POST bzw. POST";"POST /api/status?kz=ZH 123456 → 405 fehler=methode
+GET /api/einfahrt?kz=ZH 123456 → 405 fehler=methode
+DELETE /api/reset?kz=ZH 123456 → 405 fehler=methode";bestanden;0.07
+S-12;Unbekannte URL unter /api/;"404, fehler ""nicht_gefunden"" als JSON";GET /api/bezahlt?kz=ZH 123456 → 404 fehler=nicht_gefunden;bestanden;0.02
+S-13;Einfahrt mit ungültigem JSON, ohne Body und als Formular;"alle drei 400 fehler ""json"", nichts gespeichert";"POST /api/einfahrt → 400 fehler=json
+POST /api/einfahrt → 400 fehler=json
+POST /api/einfahrt → 400 fehler=json
+GET /api/status?kz=ZH 123456 → 404 fehler=kennzeichen_unbekannt";bestanden;0.14
+S-14;Einfahrt mit fehlendem Feld oder falschem Datentyp;"die ersten vier 400 fehler ""parameter"" mit feld; Kommazahl 400 fehler ""json"" (2.2: keine Kommazahlen)";"POST /api/einfahrt → 400 fehler=parameter
+POST /api/einfahrt → 400 fehler=parameter
+POST /api/einfahrt → 400 fehler=parameter
+POST /api/einfahrt → 400 fehler=parameter
+POST /api/einfahrt → 400 fehler=json
+GET /api/status?kz=ZH 123456 → 404 fehler=kennzeichen_unbekannt";bestanden;0.15
+S-15;Länge des Kennzeichens in Zeichen (ein Umlaut = ein Zeichen);"2 und 16 Zeichen 200 (auch mit Umlauten), 1 und 17 Zeichen 400 feld ""kennzeichen""";"POST /api/einfahrt → 200 ok=true
+POST /api/einfahrt → 200 ok=true
+POST /api/einfahrt → 200 ok=true
+POST /api/einfahrt → 400 fehler=parameter
+POST /api/einfahrt → 400 fehler=parameter
+POST /api/einfahrt → 400 fehler=parameter
+GET /api/status?kz=ZH 12345678901234 → 400 fehler=parameter";bestanden;0.28
+S-16;Umlaute und Sonderzeichen im Kennzeichen;"SG-ÄÖ 42 200 und unverändert zurückgegeben; alle ungültigen 400 feld ""kennzeichen""";"POST /api/einfahrt → 200 ok=true
+GET /api/status?kz=SG-ÄÖ 42 → 200 status=offen
+POST /api/einfahrt → 400 fehler=parameter
+POST /api/einfahrt → 400 fehler=parameter
+POST /api/einfahrt → 400 fehler=parameter
+POST /api/einfahrt → 400 fehler=parameter
+POST /api/einfahrt → 400 fehler=parameter
+POST /api/einfahrt → 400 fehler=parameter
+POST /api/einfahrt → 400 fehler=parameter
+POST /api/einfahrt → 400 fehler=parameter";bestanden;0.33
+S-17;Gross-/Kleinschreibung (auch Umlaute) und Leerzeichen;"gespeichert als ""ZH 123456"" und ""SG-Ü 1"", unter jeder Schreibweise gefunden (200)";"POST /api/einfahrt → 200 ok=true
+GET /api/status?kz=ZH 123456 → 200 status=offen
+GET /api/status?kz=zh 123456 → 200 status=offen
+GET /api/status?kz= ZH  123456   → 200 status=offen
+POST /api/einfahrt → 200 ok=true
+GET /api/status?kz=SG-Ü 1 → 200 status=offen";bestanden;0.19
+S-18;Karenzzeit: 15:00 nach der Zahlung bezahlt, 15:01 abgelaufen;"+900 status ""bezahlt"", bezahlt true; +901 status ""abgelaufen"", bezahlt false";"POST /api/einfahrt → 200 ok=true
+GET /api/status?kz=ZH 123456 → 200 status=offen
+Zahlung über Weboberfläche ZH 123456: CHF 1.50 → 303
+GET /api/status?kz=ZH 123456 → 200 status=bezahlt
+GET /api/status?kz=ZH 123456 → 200 status=bezahlt
+GET /api/status?kz=ZH 123456 → 200 status=abgelaufen";bestanden;0.22
+S-19;Grenzen der Einfahrtszeit (Unix-Zeit);"die zwei Grenzen 200 und gespeichert; die vier anderen 400 feld ""einfahrt""";"POST /api/einfahrt → 200 ok=true
+POST /api/einfahrt → 200 ok=true
+GET /api/status?kz=ZH 123456 → 200 status=offen
+GET /api/status?kz=GR 1 → 200 status=offen
+POST /api/einfahrt → 400 fehler=parameter
+POST /api/einfahrt → 400 fehler=parameter
+POST /api/einfahrt → 400 fehler=parameter
+POST /api/einfahrt → 400 fehler=parameter";bestanden;0.30
+S-20;Grenze der Body-Länge: 512 Bytes erlaubt, 513 Bytes zu gross;"512 Bytes 200; 513 Bytes und 1000 Zeichen 413 fehler ""zu_gross""; Kasse antwortet danach normal";"POST /api/einfahrt → 200 ok=true
+POST /api/einfahrt → 413 fehler=zu_gross
+POST /api/einfahrt → 413 fehler=zu_gross
+GET /api/status?kz=ZH 123456 → 200 status=offen";bestanden;0.13
+S-21;Content-Type bei Erfolg und bei Fehlern;"jede Antwort Content-Type ""application/json; charset=utf-8"" und gültiges JSON";"POST /api/einfahrt → 200 ok=true
+GET /api/status?kz=ZH 123456 → 200 status=offen
+GET /api/status?kz=ZH 999999 → 404 fehler=kennzeichen_unbekannt
+GET /api/status → 400 fehler=parameter
+GET /api/status?kz=ZH 123456 (key ='x') → 403 fehler=key
+PUT /api/status → 405 fehler=methode
+GET /api/x → 404 fehler=nicht_gefunden
+POST /api/schranke → 200 ok=true";bestanden;0.23
+S-22;Alle Felder vorhanden, Datentypen stimmen;"genau kennzeichen, status (Text), bezahlt (true/false, nicht ""true""), bezahltUm, rappen (ganze Zahlen)";"POST /api/einfahrt → 200 ok=true
+GET /api/status?kz=ZH 123456 → 200 status=offen
+GET /api/status?kz=ZH 123456 → 200 status=offen
+Zahlung über Weboberfläche ZH 123456: CHF 1.50 → 303
+GET /api/status?kz=ZH 123456 → 200 status=bezahlt";bestanden;0.22
+S-23;Aufbau aller Fehlerarten aus 2.3;alle 7 Fehlerarten mit richtigem Statuscode, Feldern fehler und meldung (Text), feld bei parameter;"GET /api/status?kz=ZH 999999 → 404 fehler=kennzeichen_unbekannt
+GET /api/status → 400 fehler=parameter
+GET /api/status?kz=ZH 123456 (key ='x') → 403 fehler=key
+POST /api/status → 405 fehler=methode
+GET /api/x → 404 fehler=nicht_gefunden
+POST /api/einfahrt → 400 fehler=json
+POST /api/einfahrt → 413 fehler=zu_gross";bestanden;0.24
+S-24;Dieselbe Einfahrt nach der Zahlung noch einmal melden;"200; status ""offen"", Zahlung gelöscht (bezahltUm 0, rappen 0), Kassenseite verlangt CHF 6.00 (neue Einfahrtszeit)";"POST /api/einfahrt → 200 ok=true
+GET /api/status?kz=ZH 123456 → 200 status=offen
+Zahlung über Weboberfläche ZH 123456: CHF 1.50 → 303
+POST /api/einfahrt → 200 ok=true
+GET /api/status?kz=ZH 123456 → 200 status=offen
+GET /api/status?kz=ZH 123456 → 200 status=offen
+Kassenseite ZH 123456: zu bezahlen CHF 6.00";bestanden;0.31
+S-25;Ausfahrt melden: Fehlerfälle;"404 kennzeichen_unbekannt; 400 parameter feld ""kennzeichen""; 403 key; ZH 123456 ist danach noch da";"POST /api/einfahrt → 200 ok=true
+POST /api/ausfahrt → 404 fehler=kennzeichen_unbekannt
+POST /api/ausfahrt → 400 fehler=parameter
+POST /api/ausfahrt (key ='falsch') → 403 fehler=key
+GET /api/status?kz=ZH 123456 → 200 status=offen";bestanden;0.14
+S-26;Reset und Schranke ohne bzw. mit falschem Key;"alle vier 403 key; ZH 123456 nicht gelöscht; Servo bewegt sich nicht";"POST /api/einfahrt → 200 ok=true
+POST /api/reset (key fehlt) → 403 fehler=key
+POST /api/reset (key ='falsch') → 403 fehler=key
+POST /api/schranke (key fehlt) → 403 fehler=key
+POST /api/schranke (key ='falsch') → 403 fehler=key
+GET /api/status?kz=ZH 123456 → 200 status=offen";bestanden;0.16
+S-27;Pico 1 meldet sich bei Pico 2;"200 mit ok true, uhrGueltig (true/false), t und tz (ganze Zahlen); 403 key; 405 methode (Allow: GET)";"GET /api/hello → 200 ok=true
+GET /api/hello (key ='falsch') → 403 fehler=key
+POST /api/hello → 405 fehler=methode";bestanden;0.07
+S-28;Ungültige Uhrzeit t/tz wird ignoriert;"alle drei 200 status ""bezahlt"" (Uhr der Kasse unverändert); mit gültigem t=bezahltUm+901 ""abgelaufen""";"POST /api/einfahrt → 200 ok=true
+GET /api/status?kz=ZH 123456 → 200 status=offen
+Zahlung über Weboberfläche ZH 123456: CHF 1.50 → 303
+GET /api/status?kz=ZH 123456 → 200 status=bezahlt
+GET /api/status?kz=ZH 123456 → 200 status=bezahlt
+GET /api/status?kz=ZH 123456 → 200 status=bezahlt
+GET /api/status?kz=ZH 123456 → 200 status=bezahlt
+GET /api/status?kz=ZH 123456 → 200 status=abgelaufen";bestanden;0.23
+S-29;Höchstens 30 Parkvorgänge in der Kasse;"alle 31 Einfahrten 200; danach ZH 1 404, ZH 2 und ZH 31 200";"31 × POST /api/einfahrt → 200
+GET /api/status?kz=ZH 1 → 404 fehler=kennzeichen_unbekannt
+GET /api/status?kz=ZH 2 → 200 status=offen
+GET /api/status?kz=ZH 31 → 200 status=offen";bestanden;2.19
+S-30;50 Statusanfragen direkt nacheinander;"alle 50 mit 200 und status ""offen"", keine Antwort langsamer als 2 s (Timeout von Pico 2)";50/50 mit 200 beantwortet, Antwortzeit Ø 24 ms, max 47 ms;bestanden;1.29
+S-31;4 Clients schicken gleichzeitig je 10 Statusanfragen;alle 40 Anfragen mit 200 beantwortet (evtl. langsamer), keine geht verloren;40/40 mit 200, alle beantwortet, Dauer 0.5 s;bestanden;0.56
+S-32;Statusanfragen laufen weiter, während an der Kasse bezahlt wird;"jede Antwort 200 mit ""offen"" oder ""bezahlt"", nach dem ersten ""bezahlt"" nie mehr ""offen"", am Ende ""bezahlt""";44 Antworten während der Zahlung: 25× offen, danach 19× bezahlt, 0 Fehler;bestanden;1.18
