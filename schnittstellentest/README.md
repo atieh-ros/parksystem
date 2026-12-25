@@ -1,6 +1,6 @@
 # Schnittstellentests Server-Seite (Kasse)
 
-Black-Box-Tests der Kasse (Pico 1) über HTTP, Auftrag A07-01. Die Testfälle S-01 bis S-32 stehen mit
+Black-Box-Tests der Kasse (Pico 1) über HTTP, Auftrag A07-01. Die Testfälle S-01 bis S-34 stehen mit
 Bezug zur Spezifikation im Dokument «Schnittstellen testen Parksystem», Kapitel 3.
 
 Werkzeug: **Python mit pytest und requests**. Gewählt, weil die Tests damit wiederholbar sind
@@ -27,7 +27,7 @@ cd schnittstellentest
 py -m pytest --tester "Vorname Nachname"
 ```
 
-Der Lauf dauert unter einer Minute. Bei S-06 öffnet sich die Ausfahrtsschranke an Pico 1 kurz (von Auge prüfen und notieren), bei S-26 darf sie sich nicht bewegen.
+Der Lauf dauert unter einer Minute. Bei S-06 öffnet sich die Ausfahrtsschranke an Pico 1 kurz (von Auge prüfen und notieren), bei S-26 und S-34 darf sie sich nicht bewegen.
 
 ## Ergebnis
 

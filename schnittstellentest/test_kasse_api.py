@@ -531,3 +531,36 @@ def test_S32_anfrage_waehrend_bezahlung(api):
     if "bezahlt" in stati:
         assert "offen" not in stati[stati.index("bezahlt"):], api.ist
     assert body(api.status(KZ))["status"] == "bezahlt"
+
+
+# ---------------------------------------------------------------- Ergänzung (Gegenlesen 2. Fassung)
+
+def test_S33_ausfahrt_methode_json_groesse(api):
+    """Ausfahrt melden: falsche Methode, ungültiges JSON, zu grosser Body
+    Bezug: 2.2, 2.3, 2.4 POST /api/ausfahrt
+    Vorbedingung: ZH 123456 eingefahren
+    Testdaten: GET /api/ausfahrt; Body '{"kennzeichen":"ZH 123456"' (ohne Klammer zu); Body mit 600 Bytes
+    Erwartet: 405 methode mit Allow: POST; 400 json; 413 zu_gross; ZH 123456 ist danach noch da"""
+    api.einfahrt(KZ)
+    r = api.anfrage("GET", "/api/ausfahrt", params=api.params(kz=KZ))
+    pruefe_fehler(r, 405, "methode")
+    assert r.headers.get("Allow") == "POST", f"Allow={r.headers.get('Allow')!r}"
+    k = {"Content-Type": "application/json"}
+    pruefe_fehler(api.anfrage("POST", "/api/ausfahrt", params=api.params(), daten='{"kennzeichen":"ZH 123456"',
+                              headers=k), 400, "json")
+    gross = '{"kennzeichen":"ZH 123456"' + " " * 573 + "}"
+    pruefe_fehler(api.anfrage("POST", "/api/ausfahrt", params=api.params(), daten=gross.encode(), headers=k),
+                  413, "zu_gross")
+    assert api.status(KZ).status_code == 200
+
+
+def test_S34_schranke_falsche_methode(api):
+    """Ausfahrtsschranke mit falscher Methode
+    Bezug: 2.3, 2.4 POST /api/schranke
+    Vorbedingung: Servo an Pico 1 angeschlossen
+    Testdaten: GET /api/schranke und DELETE /api/schranke (mit richtigem key)
+    Erwartet: beide 405 methode mit Allow: POST; Servo bewegt sich nicht (von Auge, siehe Protokoll 5.4)"""
+    for methode in ("GET", "DELETE"):
+        r = api.anfrage(methode, "/api/schranke", params=api.params())
+        pruefe_fehler(r, 405, "methode")
+        assert r.headers.get("Allow") == "POST", f"{methode}: Allow={r.headers.get('Allow')!r}"
